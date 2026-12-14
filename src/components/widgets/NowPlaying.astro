@@ -5,7 +5,7 @@
   <p class="fallback"><a href="https://listenbrainz.org/user/sujoyde/">Music: see ListenBrainz</a></p>
 </div>
 <script>
-  import { getMusicState } from "../../lib/listenbrainz";
+  import { getMusicState, headingFor } from "../../lib/listenbrainz";
 
   const root = document.getElementById("music-slot");
   const run = async () => {
@@ -15,10 +15,13 @@
     if (!current && state.top.length === 0) return; // keep the static fallback link
 
     root.replaceChildren();
-    const heading = document.createElement("p");
-    heading.className = "heading muted";
-    heading.textContent = state.nowPlaying ? "Now playing" : "Last played";
-    root.append(heading);
+    const headingText = headingFor(state);
+    if (headingText) {
+      const heading = document.createElement("p");
+      heading.className = "heading muted";
+      heading.textContent = headingText;
+      root.append(heading);
+    }
 
     if (current) {
       const line = document.createElement("p");

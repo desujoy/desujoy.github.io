@@ -43,3 +43,9 @@ export async function getMusicState(user: string, fetchFn: typeof fetch = fetch)
 
   return { nowPlaying, lastPlayed, top };
 }
+
+export function headingFor(state: MusicState): "Now playing" | "Last played" | null {
+  if (state.nowPlaying) return "Now playing";
+  if (state.lastPlayed) return "Last played";
+  return null;
+}

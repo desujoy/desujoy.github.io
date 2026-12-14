@@ -16,7 +16,7 @@
 - Every commit message ends with the line `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`. Git author identity must be configured before the first commit (ask the owner if `git config user.email` is empty; do not invent one).
 - Hero line, exact: "I build backends and cloud infrastructure, with a cybersecurity foundation."
 - Availability: green dot with "Open to work". Location: "Kolkata, India" with a live IST (`Asia/Kolkata`) clock.
-- Do NOT publish the phone number (+91 7044698753) or any home address anywhere in `src/`, `public/` or generated HTML. Public contact: email `sujoydeofficial@gmail.com`, `linkedin.com/in/sujoy-de`, `github.com/desujoy`.
+- Do NOT publish the phone number (the +91 mobile number on the resume) or any home address anywhere in `src/`, `public/` or generated HTML. Public contact: email `sujoydeofficial@gmail.com`, `linkedin.com/in/sujoy-de`, `github.com/desujoy`.
 - CGPA is 9.01/10 (resume wins over the old site's 8.93).
 - Featured projects, in order: `sigremove`, `simple-file-vault`, KeySafe Vault, `docsec`. Old drum-kit, Simon, school and certificate-card content is dropped.
 - Music source is ListenBrainz user `sujoyde`, base URL `https://api.listenbrainz.org`. No Last.fm anywhere.
@@ -89,7 +89,7 @@ tests/                           vitest specs (data, clock, listenbrainz, github
   - `SkillGroup { label: string; items: string[] }`, `Achievement { title: string; detail: string; href?: string }`
   - modules export `profile`, `experience: Experience[]`, `projects: Project[]`, `education: Education[]`, `skillGroups: SkillGroup[]`, `achievements: Achievement[]`.
 
-- [ ] **Step 1: Write failing tests** in `tests/data.test.ts`: (a) `experience.map(e => e.company)` equals `["Kirat IT Solutions","KwkJob AI","Visakwik"]` in that order; (b) each experience has at least 4 bullets; (c) `JSON.stringify` of every data export contains neither `7044698753` nor `Bally` nor `Howrah`; (d) `education[0].score` contains `9.01`; (e) featured project slugs, in order, are `["sigremove","simple-file-vault","keysafe-vault","docsec"]`; (f) `profile.hero` equals the exact hero line from Global Constraints; (g) `skillGroups` has labels `Languages, Backend, Cloud & DevOps, Automation`.
+- [ ] **Step 1: Write failing tests** in `tests/data.test.ts`: (a) `experience.map(e => e.company)` equals `["Kirat IT Solutions","KwkJob AI","Visakwik"]` in that order; (b) each experience has at least 4 bullets; (c) `JSON.stringify` of every data export contains neither `<phone number>` nor `Bally` nor `Howrah`; (d) `education[0].score` contains `9.01`; (e) featured project slugs, in order, are `["sigremove","simple-file-vault","keysafe-vault","docsec"]`; (f) `profile.hero` equals the exact hero line from Global Constraints; (g) `skillGroups` has labels `Languages, Backend, Cloud & DevOps, Automation`.
 - [ ] **Step 2:** Run `npm run test`; expect FAIL (modules missing).
 - [ ] **Step 3:** Transcribe content from `~/code/resume/SujoyDe_Resume.tex` into the data modules, copying bullets verbatim (strip LaTeX markup). Experience periods: Feb 2026 – Present (Kirat IT Solutions, Backend Developer Intern, Hybrid, Kolkata); Aug 2025 – Feb 2026 (KwkJob AI, Software Engineer Intern, Remote); Mar 2025 – Aug 2025 (Visakwik, SDE Intern, Backend, Remote). Education: VIT Bhopal University 2022–2026 B.Tech CSE, CGPA 9.01/10; Uttarpara Model School (H.S.) 2014–2022, Class XII 94% | Class X 92.8%. Achievements: Apoorv CTF 2024 (40th of 300+ teams, IIIT Kottayam), Cyber Apocalypse 2023 (14 of 74, Hack The Box), Google IT Professional Certificate (96.75%) with the resume's verification links. Project blurbs: write one factual sentence each from the repo READMEs (`gh repo view desujoy/<name>`); KeySafe Vault repo is `keysafe-vault/keysafe-vault` and uses the resume's four bullets as its blurb source; `docsec` pairs with `docsec-contracts`.
 - [ ] **Step 4:** Run `npm run test`; expect PASS. Delete `tests/smoke.test.ts`.
@@ -137,7 +137,7 @@ tests/                           vitest specs (data, clock, listenbrainz, github
 - [ ] **Step 1:** `experience.astro` renders each `Experience` with role, company (linked when `companyUrl`), period, place, bullets and a stack chip row. `education.astro` renders `education`. `security.astro` renders `achievements` plus links to the `desujoy/hackthebox` and `desujoy/picoctf` writeup repos.
 - [ ] **Step 2:** `resume.astro` renders, in the PDF's section order (Education, Experience, Technical Skills, Projects, Achievements, Certifications), the same data, with a "Download PDF" link to `/SujoyDe_Resume.pdf` and print styles (`@media print`: hide header/footer and toggle, black on white). Projects here are the KeySafe Vault entry only, as on the PDF.
 - [ ] **Step 3:** `404.astro` is a short friendly page with a link home.
-- [ ] **Step 4:** Verify: build succeeds; `grep -R "7044698753" dist` returns nothing; the resume page printed via chrome-devtools `emulate` print media fits two pages or fewer.
+- [ ] **Step 4:** Verify: build succeeds; `grep -R "<phone number>" dist` returns nothing; the resume page printed via chrome-devtools `emulate` print media fits two pages or fewer.
 - [ ] **Step 5:** Commit `feat: experience, education, resume, security pages`.
 
 ### Task 6: Projects page

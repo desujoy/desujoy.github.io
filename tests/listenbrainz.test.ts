@@ -69,3 +69,18 @@ describe("getMusicState", () => {
     await expect(p).resolves.toEqual(EMPTY);
   });
 });
+
+import { headingFor } from "../src/lib/listenbrainz";
+
+describe("headingFor", () => {
+  const t = { title: "A", artist: "B" };
+  it("says Now playing when a track is playing", () => {
+    expect(headingFor({ nowPlaying: t, lastPlayed: null, top: [] })).toBe("Now playing");
+  });
+  it("says Last played when only a last-played track exists", () => {
+    expect(headingFor({ nowPlaying: null, lastPlayed: t, top: [] })).toBe("Last played");
+  });
+  it("has no track heading when there is no track, even if top tracks exist", () => {
+    expect(headingFor({ nowPlaying: null, lastPlayed: null, top: [{ ...t, count: 3 }] })).toBeNull();
+  });
+});

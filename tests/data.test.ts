@@ -17,7 +17,8 @@ describe("resume data", () => {
   });
   it("never publishes the phone number or home address", () => {
     const all = JSON.stringify({ profile, experience, projects, education, skillGroups, achievements });
-    expect(all).not.toContain("7044698753");
+    expect(all).not.toMatch(/\+91[\s-]?\d{10}/);
+    expect(all).not.toMatch(/\b\d{10}\b/);
     expect(all).not.toContain("Bally");
     expect(all).not.toContain("Howrah");
   });
