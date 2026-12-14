@@ -37,10 +37,22 @@ a:hover { text-decoration-color: var(--accent); color: var(--accent); }
 .skip:focus { left: 8px; top: 8px; }
 header.site { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 24px 0; flex-wrap: wrap; }
 header.site .brand { font-family: var(--mono); font-weight: 700; letter-spacing: 0.08em; text-decoration: none; }
+header.site .right { display: flex; gap: 14px; align-items: center; }
 header.site nav { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 0.95rem; }
 header.site nav a { color: var(--muted); text-decoration: none; }
 header.site nav a:hover, header.site nav a[aria-current="page"] { color: var(--fg); }
 .toggle { background: none; border: 1px solid var(--border); color: var(--fg); border-radius: 8px; padding: 4px 8px; cursor: pointer; font: inherit; font-size: 0.9rem; }
+/* phones: the brand and the theme toggle share the first row, and the five links get a row of their own, spread evenly and never wrapping */
+@media (max-width: 600px) {
+  header.site { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "brand toggle" "nav nav"; gap: 6px 12px; padding: 18px 0 14px; }
+  header.site .right { display: contents; }
+  header.site .brand { grid-area: brand; }
+  header.site .toggle { grid-area: toggle; }
+  header.site nav { grid-area: nav; flex-wrap: nowrap; justify-content: space-between; gap: 0; font-size: 0.9rem; }
+  header.site nav a { padding: 8px 0; } /* a comfortable tap height for the row */
+}
+@media (max-width: 380px) { header.site nav { font-size: 0.82rem; } }
+@media (max-width: 340px) { header.site nav { font-size: 0.74rem; } }
 main { padding-bottom: 48px; }
 h1 { font-size: 1.9rem; line-height: 1.25; margin: 0 0 12px; }
 h2.label { font-family: var(--mono); font-size: 0.8rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin: 40px 0 14px; }

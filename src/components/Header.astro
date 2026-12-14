@@ -12,10 +12,12 @@ const links = [
 ---
 <header class="site">
   <a class="brand" href="/">SUJOY DE</a>
-  <nav aria-label="Primary">
-    {links.map(([label, href]) => (
-      <a href={href} aria-current={path.replace(/\/$/, "") === href ? "page" : undefined}>{label}</a>
-    ))}
+  <div class="right">
+    <nav aria-label="Primary">
+      {links.map(([label, href]) => (
+        <a href={href} aria-current={path.replace(/\/$/, "") === href ? "page" : undefined}>{label}</a>
+      ))}
+    </nav>
     <ThemeToggle />
-  </nav>
+  </div>
 </header>
