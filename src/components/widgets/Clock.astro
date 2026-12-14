@@ -3,11 +3,18 @@ import { profile } from "../../data/profile";
 ---
 <span id="clock-slot" class="clock" data-tz={profile.location.timeZone} hidden></span>
 <script>
-  import { formatTime } from "../../lib/clock";
+  import { formatTimeParts } from "../../lib/clock";
   const el = document.getElementById("clock-slot");
   if (el) {
     const tz = el.dataset.tz ?? "UTC";
-    const tick = () => { el.textContent = formatTime(new Date(), tz); };
+    // time and zone are separate spans so a narrow layout can drop the zone ("GMT+5:30") and keep the time
+    const tick = () => {
+      const { time, zone } = formatTimeParts(new Date(), tz);
+      const z = document.createElement("span");
+      z.className = "clock-zone";
+      z.textContent = zone;
+      el.replaceChildren(time, " ", z);
+    };
     tick();
     el.hidden = false;
     setInterval(tick, 30_000);
