@@ -15,3 +15,8 @@ export function formatTime(date: Date, timeZone: string): string {
   const { time, zone } = formatTimeParts(date, timeZone);
   return `${time} ${zone}`;
 }
+
+/** Milliseconds until the next whole minute (every UTC offset is a whole number of minutes), so a clock flips exactly on the minute instead of lagging up to a poll interval. */
+export function msToNextMinute(now: Date): number {
+  return 60_000 - (now.getSeconds() * 1000 + now.getMilliseconds());
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formatTime, formatTimeParts } from "../src/lib/clock";
+import { formatTime, formatTimeParts, msToNextMinute } from "../src/lib/clock";
 
 describe("formatTime", () => {
   it("formats Kolkata time in 12-hour form", () => {
@@ -28,5 +28,13 @@ describe("formatTimeParts", () => {
     const d = new Date("2026-12-14T17:16:00Z");
     const p = formatTimeParts(d, "Asia/Kolkata");
     expect(formatTime(d, "Asia/Kolkata")).toBe(`${p.time} ${p.zone}`);
+  });
+});
+
+describe("msToNextMinute", () => {
+  it("is the time left until the clock's minute changes, so it flips exactly on the minute instead of lagging", () => {
+    expect(msToNextMinute(new Date("2026-12-14T17:16:07.250Z"))).toBe(52_750);
+    expect(msToNextMinute(new Date("2026-12-14T17:16:00.000Z"))).toBe(60_000);
+    expect(msToNextMinute(new Date("2026-12-14T17:16:59.999Z"))).toBe(1);
   });
 });
