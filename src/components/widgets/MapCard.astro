@@ -3,7 +3,7 @@ import Clock from "./Clock.astro";
 import Icon from "../Icon.astro";
 import { profile } from "../../data/profile";
 ---
-<div class="map" data-lat={profile.location.coords.lat} data-lon={profile.location.coords.lng} role="img" aria-label={`Map of ${profile.location.label}`} title="Click to replay the zoom">
+<div class="map" data-lat={profile.location.coords.lat} data-lon={profile.location.coords.lng} role="img" aria-label={`Map of ${profile.location.label}`} title="Drag to explore">
   <div class="pl pl-map"><div class="layer india"></div><div class="layer far"></div><div class="layer near"></div></div>
   <div class="pl pl-sky" aria-hidden="true">
     <span class="cloud" style="--x:60px;--y:8%;--w:260px;--d:95s;--delay:-30s;--o:0.55"></span>
@@ -22,13 +22,35 @@ import { profile } from "../../data/profile";
   const map = document.querySelector<HTMLElement>(".map");
   if (map) {
     const motionOk = matchMedia("(prefers-reduced-motion: no-preference)").matches;
+
+    // Drag to pan, up to the edge of the (larger-than-the-banner) close-up image.
+    const near = map.querySelector<HTMLElement>(".near")!;
+    let pan = { x: 0, y: 0 };
+    let drag: { id: number; sx: number; sy: number; ox: number; oy: number } | null = null;
+    const introRunning = () => map.getAnimations().some((a) => (a as CSSAnimation).animationName === "zoom");
+    const clamp = (v: number, max: number) => Math.max(-max, Math.min(max, v));
+    const applyPan = (x: number, y: number) => {
+      const mx = Math.max(0, (near.offsetWidth - map.clientWidth) / 2 - 8);
+      const my = Math.max(0, (near.offsetHeight - map.clientHeight) / 2 - 8);
+      pan = { x: clamp(x, mx), y: clamp(y, my) };
+      map.style.setProperty("--dx", `${pan.x.toFixed(1)}px`);
+      map.style.setProperty("--dy", `${pan.y.toFixed(1)}px`);
+    };
+    map.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || introRunning() || (e.target as HTMLElement).closest("a")) return;
+      drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: pan.x, oy: pan.y };
+      map.setPointerCapture(e.pointerId);
+      map.classList.add("dragging");
+    });
+    map.addEventListener("pointermove", (e) => {
+      if (drag && e.pointerId === drag.id) applyPan(drag.ox + e.clientX - drag.sx, drag.oy + e.clientY - drag.sy);
+    });
+    const endDrag = () => { drag = null; map.classList.remove("dragging"); };
+    map.addEventListener("pointerup", endDrag);
+    map.addEventListener("pointercancel", endDrag);
+    window.addEventListener("resize", () => applyPan(pan.x, pan.y));
+
     if (motionOk) {
-      map.addEventListener("click", (e) => {
-        if ((e.target as HTMLElement).closest("a")) return;
-        map.classList.add("restart");
-        void map.offsetWidth; // force reflow so the animations start over
-        map.classList.remove("restart");
-      });
       if (matchMedia("(hover: hover)").matches) {
         let raf = 0;
         const set = (x: number, y: number) => {
@@ -68,7 +90,8 @@ import { profile } from "../../data/profile";
       const p = project(lat, lon, center);
       return { x: p.x * scale, y: p.y * scale };
     };
-    const inView = (p: { x: number; y: number }) => Math.abs(p.x) <= air.clientWidth / 2 + 30 && Math.abs(p.y) <= air.clientHeight / 2 + 30;
+    const nearEl = map.querySelector<HTMLElement>(".near")!;
+    const inView = (p: { x: number; y: number }) => Math.abs(p.x) <= nearEl.offsetWidth / 2 + 30 && Math.abs(p.y) <= nearEl.offsetHeight / 2 + 30;
     const place = (el: HTMLElement, p: { x: number; y: number }) => { el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`; };
     const label = (a: Aircraft) => {
       const alt = a.altFt >= 18000 ? `FL${Math.round(a.altFt / 100)}` : `${Math.round(a.altFt / 100) * 100} ft`;
@@ -137,15 +160,21 @@ import { profile } from "../../data/profile";
     overflow: hidden; background: var(--card);
     -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent);
     mask-image: linear-gradient(to bottom, #000 62%, transparent);
-    cursor: zoom-in;
+    cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none;
   }
+  .map.dragging { cursor: grabbing; }
   /* parallax wrappers: slightly oversized so shifting never exposes an edge */
-  .pl { position: absolute; inset: -14px; transition: transform 0.35s ease-out; pointer-events: none; }
+  .pl { position: absolute; inset: -14px; transition: transform 0.35s ease-out; pointer-events: none; container-type: size; --k: max(calc(100cqw / 1440), calc(100cqh / 400)); }
+  /* drag offset (set by the script); individual `translate` so it never fights the parallax/animation transforms */
+  .pl-map, .pl-air, .pin { translate: var(--dx, 0px) var(--dy, 0px); }
   .pl-map { transform: translate3d(calc(var(--px, 0) * -6px), calc(var(--py, 0) * -4px), 0); }
   .pl-sky { transform: translate3d(calc(var(--px, 0) * -14px), calc(var(--py, 0) * -9px), 0); }
   .pl-air { transform: translate3d(calc(var(--px, 0) * -10px), calc(var(--py, 0) * -6px), 0); }
 
-  .layer { position: absolute; inset: 0; background-position: center; background-size: cover; background-repeat: no-repeat; will-change: transform, opacity; }
+  /* every layer is the same px-per-image-pixel (--k) so the three zoom levels stay aligned; near is bigger so it can be dragged */
+  .layer { position: absolute; left: 50%; top: 50%; translate: -50% -50%; background-size: 100% 100%; background-repeat: no-repeat; will-change: transform, opacity; }
+  .india, .far { width: calc(1440 * var(--k)); height: calc(400 * var(--k)); }
+  .near { width: calc(2000 * var(--k)); height: calc(700 * var(--k)); }
   .india { background-image: url("/map/india-dark.webp"); transform: scale(24); opacity: 0; }
   .far { background-image: url("/map/kolkata-far-dark.webp"); transform: scale(8); opacity: 0; }
   .near { background-image: url("/map/kolkata-dark.webp"); }
@@ -210,8 +239,6 @@ import { profile } from "../../data/profile";
     position: absolute; left: 8px; top: 8px; font-size: 0.65rem; color: var(--muted);
     background: color-mix(in srgb, var(--bg) 70%, transparent); padding: 1px 6px; border-radius: 6px; text-decoration: none;
   }
-  /* replay: drop every animation for one frame, then restore */
-  .map.restart, .map.restart .pin, .map.restart .pl-sky, .map.restart .pl-air { animation: none; }
   @media (max-width: 520px) {
     .map { height: 160px; }
     .cloud:nth-child(n + 4) { display: none; }

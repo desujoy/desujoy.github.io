@@ -14,7 +14,7 @@ from PIL import Image, ImageEnhance, ImageOps
 import sys
 
 LAT, LNG = 22.65, 88.34             # keep in sync with src/data/profile.ts (city level)
-W, H = 1440, 400                    # 2x pixels of a 720x200 css banner
+W, H = 1440, 400                    # 2x pixels of a 720x200 css banner (far/india layers)
 T = 256                             # OSM tile size
 OUT = pathlib.Path(__file__).resolve().parent.parent / "public" / "map"
 
@@ -26,7 +26,7 @@ def tile(z, tx, ty):
         raise SystemExit(f"unexpected tile size {img.size} for {url}")
     return img.convert("RGB")
 
-def build(z, name, quality, dark_color=0.9):
+def build(z, name, quality, dark_color=0.9, W=W, H=H):
     n = 2 ** z
     x = (LNG + 180) / 360 * n
     y = (1 - math.asinh(math.tan(math.radians(LAT))) / math.pi) / 2 * n
@@ -49,7 +49,7 @@ def build(z, name, quality, dark_color=0.9):
 
 which = sys.argv[1] if len(sys.argv) > 1 else "all"
 if which in ("near", "all"):
-    build(11, "kolkata", 78)
+    build(11, "kolkata", 70, W=2000, H=700)   # larger than the banner so it can be dragged
 if which in ("far", "all"):
     build(8, "kolkata-far", 55, dark_color=0.45)   # zoom 8 is 8x wider than zoom 11
 if which in ("india", "all"):
