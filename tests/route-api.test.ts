@@ -44,4 +44,39 @@ describe("GET /api/route", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>")));
     expect((await call("?callsign=IGO6729")).status).toBe(503);
   });
+  describe("fallback providers", () => {
+    const at = (map: Record<string, () => Response>) => vi.fn(async (u: string) => {
+      for (const [k, v] of Object.entries(map)) if (u.includes(k)) return v();
+      throw new TypeError("unexpected " + u);
+    });
+    const notFound = () => new Response("nope", { status: 404 });
+    const adsbdb = { response: { flightroute: { origin: { iata_code: "MFM", latitude: 22.15, longitude: 113.59 }, destination: { iata_code: "KHI", latitude: 24.9, longitude: 67.16 } } } };
+    it("asks adsbdb when the standing data has no route", async () => {
+      const f = at({ "vrs-standing-data": notFound, "api.adsbdb.com/v0/callsign/PVV8652": () => new Response(JSON.stringify(adsbdb)) });
+      vi.stubGlobal("fetch", f);
+      const res = await call("?callsign=PVV8652");
+      expect(await res.json()).toEqual([{ code: "MFM", lat: 22.15, lon: 113.59 }, { code: "KHI", lat: 24.9, lon: 67.16 }]);
+    });
+    it("asks hexdb (route, then each airport) when the first two have nothing", async () => {
+      const f = at({
+        "vrs-standing-data": notFound,
+        "api.adsbdb.com": () => new Response(JSON.stringify({ response: "unknown callsign" })),
+        "hexdb.io/api/v1/route/icao/PVV8652": () => new Response(JSON.stringify({ route: "OMDB-VTBS" })),
+        "airport/icao/OMDB": () => new Response(JSON.stringify({ iata: "DXB", latitude: 25.25, longitude: 55.36 })),
+        "airport/icao/VTBS": () => new Response(JSON.stringify({ iata: "BKK", latitude: 13.69, longitude: 100.75 })),
+      });
+      vi.stubGlobal("fetch", f);
+      expect(await (await call("?callsign=PVV8652")).json()).toEqual([{ code: "DXB", lat: 25.25, lon: 55.36 }, { code: "BKK", lat: 13.69, lon: 100.75 }]);
+    });
+    it("answers 200 [] when every provider says it does not know the flight", async () => {
+      vi.stubGlobal("fetch", at({ "vrs-standing-data": notFound, "api.adsbdb.com": () => new Response(JSON.stringify({ response: "unknown callsign" })), "hexdb.io": notFound }));
+      const res = await call("?callsign=PVV8652");
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual([]);
+    });
+    it("still answers from a fallback when the primary source is down", async () => {
+      vi.stubGlobal("fetch", at({ "vrs-standing-data": () => new Response("boom", { status: 500 }), "api.adsbdb.com": () => new Response(JSON.stringify(adsbdb)) }));
+      expect((await (await call("?callsign=PVV8652")).json() as unknown[]).length).toBe(2);
+    });
+  });
 });

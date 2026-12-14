@@ -123,20 +123,69 @@ export function parseRoute(json: unknown): RouteAirport[] {
   return out;
 }
 
-/** "ORG-DST" for the leg of the route the plane is on: the consecutive airport pair whose line passes closest to it. */
+const toRad = Math.PI / 180;
+const unit = (lat: number, lon: number): [number, number, number] => [Math.cos(lat * toRad) * Math.cos(lon * toRad), Math.cos(lat * toRad) * Math.sin(lon * toRad), Math.sin(lat * toRad)];
+
+/** Distance in km from a point to the great-circle arc between two airports. */
+function kmFromArc(a: RouteAirport, b: RouteAirport, pos: { lat: number; lon: number }): number {
+  const A = unit(a.lat, a.lon), B = unit(b.lat, b.lon), P = unit(pos.lat, pos.lon);
+  const dot = (u: number[], v: number[]) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+  const omega = Math.acos(Math.max(-1, Math.min(1, dot(A, B))));
+  let best = Infinity;
+  const steps = Math.max(2, Math.ceil((omega * 6371) / 25)); // a point every ~25 km along the arc
+  for (let i = 0; i <= steps; i++) {
+    const f = i / steps;
+    const w = omega === 0 ? [0, 0] : [Math.sin((1 - f) * omega) / Math.sin(omega), Math.sin(f * omega) / Math.sin(omega)];
+    const q = omega === 0 ? A : [w[0] * A[0] + w[1] * B[0], w[0] * A[1] + w[1] * B[1], w[0] * A[2] + w[1] * B[2]];
+    best = Math.min(best, Math.acos(Math.max(-1, Math.min(1, dot(q, P)))) * 6371);
+  }
+  return best;
+}
+
+const legKm = (a: RouteAirport, b: RouteAirport) => {
+  const A = unit(a.lat, a.lon), B = unit(b.lat, b.lon);
+  return Math.acos(Math.max(-1, Math.min(1, A[0] * B[0] + A[1] * B[1] + A[2] * B[2]))) * 6371;
+};
+
+/**
+ * "ORG-DST" for the leg of the route the plane is on: the consecutive airport pair whose great-circle arc passes closest to it.
+ * Null when the plane is too far from that arc: it is not flying this route (a stale or reused callsign), and no route is
+ * better than a wrong one. Long flights detour a lot around closed airspace and weather, so the allowance grows with the
+ * leg: 10% of its length, between 150 and 600 km.
+ */
 export function routeLeg(airports: RouteAirport[], pos: { lat: number; lon: number }): string | null {
   if (airports.length < 2) return null;
-  const k = Math.cos((pos.lat * Math.PI) / 180);
   let best = 0;
-  let bestDist = Infinity;
+  let bestKm = Infinity;
   for (let i = 0; i < airports.length - 1; i++) {
-    const ax = airports[i].lon * k, ay = airports[i].lat;
-    const bx = airports[i + 1].lon * k, by = airports[i + 1].lat;
-    const px = pos.lon * k, py = pos.lat;
-    const len2 = (bx - ax) ** 2 + (by - ay) ** 2;
-    const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / len2));
-    const d = Math.hypot(px - (ax + t * (bx - ax)), py - (ay + t * (by - ay)));
-    if (d < bestDist) { bestDist = d; best = i; }
+    const d = kmFromArc(airports[i], airports[i + 1], pos);
+    if (d < bestKm) { bestKm = d; best = i; }
   }
-  return `${airports[best].code}-${airports[best + 1].code}`;
+  const allowance = Math.max(150, Math.min(600, legKm(airports[best], airports[best + 1]) * 0.1));
+  return bestKm > allowance ? null : `${airports[best].code}-${airports[best + 1].code}`;
+}
+
+const airportOf = (a: unknown, iata: string, icao: string, lat: string, lon: string): RouteAirport | null => {
+  const o = (a ?? {}) as Record<string, unknown>;
+  const code = (typeof o[iata] === "string" && o[iata]) || (typeof o[icao] === "string" && o[icao]) || "";
+  const la = o[lat], lo = o[lon];
+  return code && typeof la === "number" && typeof lo === "number" ? { code: code as string, lat: la, lon: lo } : null;
+};
+
+/** Reads an adsbdb.com callsign answer: origin and destination with coordinates (IATA code, falling back to ICAO). */
+export function parseAdsbdbRoute(json: unknown): RouteAirport[] {
+  const fr = (json as { response?: { flightroute?: { origin?: unknown; destination?: unknown } } } | null)?.response?.flightroute;
+  const out = [fr?.origin, fr?.destination].map((a) => airportOf(a, "iata_code", "icao_code", "latitude", "longitude"));
+  return out.every((a) => a) ? (out as RouteAirport[]) : [];
+}
+
+/** Reads a hexdb.io route answer ("OMDB-VTBS"): the ICAO codes, in order. */
+export function parseHexdbRoute(json: unknown): string[] {
+  const r = (json as { route?: unknown } | null)?.route;
+  return typeof r === "string" && /^[A-Z0-9]{3,4}(-[A-Z0-9]{3,4})+$/.test(r) ? r.split("-") : [];
+}
+
+/** Reads a hexdb.io airport answer: IATA code (ICAO if none) and coordinates. */
+export function parseHexdbAirport(json: unknown): RouteAirport | null {
+  return airportOf(json, "iata", "icao", "latitude", "longitude");
 }

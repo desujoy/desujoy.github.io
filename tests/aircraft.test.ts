@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseAircraft, project, advance, trailSegments, parseTrace, dropAhead, parseRoute, routeLeg } from "../src/lib/aircraft";
+import { parseAircraft, project, advance, trailSegments, parseTrace, dropAhead, parseRoute, routeLeg, parseAdsbdbRoute, parseHexdbRoute, parseHexdbAirport } from "../src/lib/aircraft";
 
 describe("parseAircraft", () => {
   it("keeps airborne aircraft with a position and trims the callsign", () => {
@@ -163,7 +163,56 @@ describe("routeLeg", () => {
     expect(routeLeg([dxb, rgn], { lat: 22, lon: 80 })).toBe("DXB-RGN");
   });
   it("picks the leg the plane is flying on a multi-stop route", () => {
-    expect(routeLeg([dxb, rgn, pnh], { lat: 22.7, lon: 88.0 })).toBe("DXB-RGN"); // over Bengal, heading to Yangon
+    expect(routeLeg([dxb, rgn, pnh], { lat: 19.5, lon: 88.0 })).toBe("DXB-RGN"); // over the Bay of Bengal, heading to Yangon
     expect(routeLeg([dxb, rgn, pnh], { lat: 14, lon: 100.5 })).toBe("RGN-PNH");   // past Yangon, on to Phnom Penh
+  });
+});
+
+describe("routeLeg plausibility", () => {
+  const dxb = { code: "DXB", lat: 25.25, lon: 55.36 };
+  const mnl = { code: "MNL", lat: 14.51, lon: 121.02 };
+  it("is null when the plane is nowhere near the route, so a stale or reused callsign never shows a wrong route", () => {
+    // IGO572 was listed as IXA-GAU (north-east India) while flying over Kolkata
+    const ixa = { code: "IXA", lat: 23.89, lon: 91.24 };
+    const gau = { code: "GAU", lat: 26.11, lon: 91.59 };
+    expect(routeLeg([ixa, gau], { lat: 23.09, lon: 88.4 })).toBeNull();
+    expect(routeLeg([{ code: "RAB", lat: 33.97, lon: -6.75 }, { code: "SHJ", lat: 25.33, lon: 55.52 }], { lat: 22.64, lon: 88.64 })).toBeNull();
+  });
+  it("still names the route for a plane a little off the straight line", () => {
+    expect(routeLeg([dxb, mnl], { lat: 22.0, lon: 88.0 })).toBe("DXB-MNL"); // ~70 km off the great-circle-ish line
+  });
+});
+
+describe("fallback route providers", () => {
+  it("parseAdsbdbRoute reads origin and destination with coordinates, IATA first", () => {
+    const json = { response: { flightroute: { origin: { iata_code: "DXB", icao_code: "OMDB", latitude: 25.25, longitude: 55.36 }, destination: { iata_code: "", icao_code: "RPLL", latitude: 14.5, longitude: 121.02 } } } };
+    expect(parseAdsbdbRoute(json)).toEqual([{ code: "DXB", lat: 25.25, lon: 55.36 }, { code: "RPLL", lat: 14.5, lon: 121.02 }]);
+  });
+  it("parseAdsbdbRoute is empty for unknown callsigns and junk", () => {
+    expect(parseAdsbdbRoute({ response: "unknown callsign" })).toEqual([]);
+    expect(parseAdsbdbRoute(null)).toEqual([]);
+    expect(parseAdsbdbRoute({ response: { flightroute: { origin: {}, destination: {} } } })).toEqual([]);
+  });
+  it("parseHexdbRoute splits 'ICAO-ICAO' into airport codes", () => {
+    expect(parseHexdbRoute({ flight: "X", route: "GMME-OMSJ" })).toEqual(["GMME", "OMSJ"]);
+    expect(parseHexdbRoute({ route: "OMDB-VTBS-EGLL" })).toEqual(["OMDB", "VTBS", "EGLL"]);
+    expect(parseHexdbRoute({ status: "404" })).toEqual([]);
+    expect(parseHexdbRoute({ route: "bad route!" })).toEqual([]);
+  });
+  it("parseHexdbAirport reads code and coordinates", () => {
+    expect(parseHexdbAirport({ iata: "SHJ", icao: "OMSJ", latitude: 25.33, longitude: 55.52 })).toEqual({ code: "SHJ", lat: 25.33, lon: 55.52 });
+    expect(parseHexdbAirport({ iata: "", icao: "OMSJ", latitude: 25.33, longitude: 55.52 })?.code).toBe("OMSJ");
+    expect(parseHexdbAirport({ status: "404" })).toBeNull();
+  });
+});
+
+describe("routeLeg follows the great circle, not a flat line", () => {
+  it("keeps a live long-haul flight: UAE334 DXB-MNL was over Bengal (22.71, 87.95), well north of the flat line", () => {
+    const dxb = { code: "DXB", lat: 25.2528, lon: 55.3644 }, mnl = { code: "MNL", lat: 14.5086, lon: 121.02 };
+    expect(routeLeg([dxb, mnl], { lat: 22.71, lon: 87.95 })).toBe("DXB-MNL");
+  });
+  it("keeps THA916 BKK-LHR over Bengal (22.52, 88.68) and AFL273 BKK-SVO (23.03, 87.81)", () => {
+    expect(routeLeg([{ code: "BKK", lat: 13.68, lon: 100.75 }, { code: "LHR", lat: 51.47, lon: -0.46 }], { lat: 22.52, lon: 88.68 })).toBe("BKK-LHR");
+    expect(routeLeg([{ code: "BKK", lat: 13.68, lon: 100.75 }, { code: "SVO", lat: 55.97, lon: 37.41 }], { lat: 23.03, lon: 87.81 })).toBe("BKK-SVO");
   });
 });
