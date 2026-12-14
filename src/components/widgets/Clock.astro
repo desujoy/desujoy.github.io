@@ -1,0 +1,18 @@
+---
+import { profile } from "../../data/profile";
+---
+<span id="clock-slot" class="muted clock" data-tz={profile.location.timeZone} hidden></span>
+<script>
+  import { formatTime } from "../../lib/clock";
+  const el = document.getElementById("clock-slot");
+  if (el) {
+    const tz = el.dataset.tz ?? "UTC";
+    const tick = () => { el.textContent = "· " + formatTime(new Date(), tz); };
+    tick();
+    el.hidden = false;
+    setInterval(tick, 30_000);
+  }
+</script>
+<style>
+  .clock { font-family: var(--mono); font-size: 0.85rem; }
+</style>

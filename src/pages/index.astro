@@ -2,6 +2,7 @@
 import Base from "../layouts/Base.astro";
 import Section from "../components/Section.astro";
 import StackTiles from "../components/StackTiles.astro";
+import Clock from "../components/widgets/Clock.astro";
 import { profile } from "../data/profile";
 import { experience } from "../data/experience";
 import { projects } from "../data/projects";
@@ -18,7 +19,7 @@ const featured = projects.find((p) => p.featured)!;
         <span class="dot" aria-hidden="true"></span>
         <span>{profile.availability.label}</span>
         <span class="muted">· {profile.location.label}</span>
-        <span id="clock-slot" class="muted"></span>
+        <Clock />
       </p>
     </div>
   </div>
