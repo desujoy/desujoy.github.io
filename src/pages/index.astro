@@ -2,6 +2,7 @@
 import { highlightHero } from "../lib/hero";
 import Base from "../layouts/Base.astro";
 import Section from "../components/Section.astro";
+import Icon from "../components/Icon.astro";
 import StackTiles from "../components/StackTiles.astro";
 import MapCard from "../components/widgets/MapCard.astro";
 import NowPlaying from "../components/widgets/NowPlaying.astro";
@@ -19,10 +20,13 @@ const featured = projects.find((p) => p.featured)!;
     <img src="/dp.jpeg" alt="Portrait of Sujoy De" width="76" height="76" decoding="async" />
     <div>
       <h1>{highlightHero(profile.hero, ["backends", "cloud infrastructure", "cybersecurity"]).map((p) => (p.hl ? <mark>{p.text}</mark> : p.text))}</h1>
-      <p class="status">
+      <a class="status" href={`mailto:${profile.email}`} aria-label={`${profile.availability.label}: email me`}>
         <span class="dot" aria-hidden="true"></span>
-        <span>{profile.availability.label}</span>
-      </p>
+        <span class="swap" aria-hidden="true">
+          <span class="a">{profile.availability.label}<Icon name="lucide:mail" size={15} class="mail touch" /></span>
+          <span class="b">Reach out<Icon name="lucide:mail" size={15} class="mail reach" /></span>
+        </span>
+      </a>
     </div>
   </div>
   <p>
@@ -56,7 +60,6 @@ const featured = projects.find((p) => p.featured)!;
 <style>
   .intro { display: flex; gap: 16px; align-items: flex-start; margin: -38px 0 8px; position: relative; }
   .intro img { border-radius: 50%; object-fit: cover; border: 3px solid var(--bg); flex: none; box-shadow: 0 0 0 1px var(--border); }
-  .intro > div { padding-top: 42px; }
   .intro h1 { font-size: 1.5rem; margin-bottom: 8px; }
   /*
     The key words look like selected text: the same glyphs in the same places, only the background and the text colour change
@@ -88,7 +91,20 @@ const featured = projects.find((p) => p.featured)!;
   :global(html.map-wait) .intro h1 mark { animation: none; --hl: 0%; }
   @media (forced-colors: active) { .intro h1 mark { color: MarkText; background: Mark; animation: none; } }
   @media print { .intro h1 mark { color: inherit; background: none; animation: none; } }
-  .status { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0; font-size: 0.95rem; }
+  /* "Open to work" is also a way to reach me: on hover (or focus) the label swaps to "Reach out" and an envelope slides out; a click or tap opens an email. Touch has no hover, so the envelope is always shown there. */
+  .status { display: inline-flex; gap: 6px; align-items: center; margin: 0; font-size: 0.95rem; color: inherit; text-decoration: none; border-radius: 6px; }
+  .status:hover, .status:focus-visible { color: var(--accent); text-decoration: none; }
+  .status:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .swap { display: grid; overflow: hidden; }
+  .swap > span { grid-area: 1 / 1; transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease; }
+  .swap .b { opacity: 0; transform: translateY(70%); }
+  .status:hover .swap .a, .status:focus-visible .swap .a { opacity: 0; transform: translateY(-70%); }
+  .status:hover .swap .b, .status:focus-visible .swap .b { opacity: 1; transform: none; }
+  .swap :global(.mail) { margin-left: 6px; vertical-align: -0.2em; }
+  .swap :global(.mail.reach) { opacity: 0; transform: translateX(-10px) scale(0.8); transition: transform 0.3s cubic-bezier(0.2, 1.4, 0.4, 1) 0.05s, opacity 0.2s ease 0.05s; }
+  .status:hover :global(.mail.reach), .status:focus-visible :global(.mail.reach) { opacity: 1; transform: none; }
+  .swap :global(.mail.touch) { display: none; }
+  @media (hover: none) { .swap :global(.mail.touch) { display: inline; opacity: 0.75; } }
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); display: inline-block; }
   /* after the last highlight: three soft pulses, "I am available" */
   .dot { animation: avail 1.3s ease-out 6.9s 3 backwards; }
@@ -103,8 +119,10 @@ const featured = projects.find((p) => p.featured)!;
   .small { font-size: 0.92rem; margin: 6px 0 0; }
   .slot { margin-bottom: 12px; }
   @media (max-width: 520px) {
-    .intro { flex-direction: column; gap: 4px; }
-    .intro > div { padding-top: 0; }
-    .intro h1 { font-size: 1.35rem; }
+    /* the photo stays beside the heading (whose top lines up with it) instead of above it; a little smaller so the words get room */
+    .intro { gap: 12px; }
+    .intro img { width: 64px; height: 64px; }
+    .intro > div { min-width: 0; }
+    .intro h1 { font-size: 1.2rem; }
   }
 </style>
