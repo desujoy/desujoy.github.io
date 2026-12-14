@@ -29,8 +29,8 @@
       const strong = document.createElement("strong");
       strong.textContent = current.title;
       const by = document.createElement("span");
-      by.className = "muted";
-      by.textContent = " · " + current.artist;
+      by.className = "by muted";
+      by.textContent = current.artist;
       line.append(strong, by);
       root.append(line);
     }
@@ -42,7 +42,12 @@
       const ol = document.createElement("ol");
       for (const t of state.top.slice(0, 3)) {
         const li = document.createElement("li");
-        li.textContent = `${t.title} · ${t.artist}`;
+        const title = document.createElement("span");
+        title.textContent = t.title;
+        const by = document.createElement("span");
+        by.className = "by muted";
+        by.textContent = t.artist;
+        li.append(title, by);
         ol.append(li);
       }
       root.append(sub, ol);
@@ -55,7 +60,12 @@
   .music { margin-bottom: 12px; }
   .music :global(.heading) { margin: 0 0 6px; font-family: var(--mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; }
   .music :global(.sub) { margin-top: 12px; }
-  .music :global(.track), .music :global(.fallback) { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .music :global(.fallback) { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* the song name wraps in full (long titles are never cut off); the artist sits on the next line, on one line */
+  .music :global(.track) { margin: 0; min-width: 0; display: flex; flex-direction: column; }
+  .music :global(.track strong), .music :global(ol li > span:first-child) { overflow-wrap: anywhere; }
+  .music :global(.by) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.86rem; }
   .music :global(ol) { margin: 0; padding-left: 20px; font-size: 0.92rem; }
-  .music :global(ol li) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .music :global(ol li) { min-width: 0; margin-bottom: 4px; }
+  .music :global(ol li > span) { display: block; }
 </style>
