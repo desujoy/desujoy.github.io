@@ -58,7 +58,7 @@ The Cloudflare Pages project `sujoyde` is **Git-connected**, and GitHub Pages al
 
 1. **Cloudflare build settings** (already applied to the project): build command `npm run build`, output `dist`. The Node version comes from the repo (`.node-version` and `[vars]` in `wrangler.toml`), because a `wrangler.toml` makes Cloudflare ignore dashboard variables.
 2. **Set the `GITHUB_TOKEN` secret** for Production if you want the GitHub strip (see above).
-3. **GitHub Pages** still publishes `main` at `desujoy.github.io`; the root `index.html` and `404.html` redirect every visitor to `https://sujoyde.pages.dev/`. They are not part of the Astro build.
+3. **GitHub Pages** still publishes `main` at `desujoy.github.io` as plain static files (`.nojekyll` turns Jekyll off, which otherwise fails on the `---` block in `.astro` files). The root `index.html` and `404.html` redirect every visitor to `https://sujoyde.pages.dev/`. They are not part of the Astro build.
 4. **Pushing a branch also starts a Git build.** A push of `astro-revamp` can replace the direct-upload preview at `astro-revamp.sujoyde.pages.dev`, so fix step 1 before pushing too.
 5. **Squash-merge.** Early commits on this branch contained the owner's phone number in test and plan files; a squash merge keeps that out of `main`'s history.
 
