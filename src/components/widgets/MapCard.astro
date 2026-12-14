@@ -26,6 +26,7 @@ import { profile } from "../../data/profile";
     // Drag to pan, up to the edge of the (larger-than-the-banner) close-up image.
     const near = map.querySelector<HTMLElement>(".near")!;
     let pan = { x: 0, y: 0 };
+    let cloudTimer = 0;
     let drag: { id: number; sx: number; sy: number; ox: number; oy: number } | null = null;
     const introRunning = () => map.getAnimations().some((a) => (a as CSSAnimation).animationName === "zoom");
     const clamp = (v: number, max: number) => Math.max(-max, Math.min(max, v));
@@ -38,6 +39,8 @@ import { profile } from "../../data/profile";
     };
     map.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 || introRunning() || (e.target as HTMLElement).closest("a")) return;
+      clearTimeout(cloudTimer);
+      map.classList.add("no-clouds"); // clouds don't move with the map, so hide them while it is being dragged
       drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: pan.x, oy: pan.y };
       map.setPointerCapture(e.pointerId);
       map.classList.add("dragging");
@@ -45,7 +48,12 @@ import { profile } from "../../data/profile";
     map.addEventListener("pointermove", (e) => {
       if (drag && e.pointerId === drag.id) applyPan(drag.ox + e.clientX - drag.sx, drag.oy + e.clientY - drag.sy);
     });
-    const endDrag = () => { drag = null; map.classList.remove("dragging"); };
+    const endDrag = () => {
+      if (!drag) return;
+      drag = null;
+      map.classList.remove("dragging");
+      cloudTimer = window.setTimeout(() => map.classList.remove("no-clouds"), 1000); // back after 1s of idle
+    };
     map.addEventListener("pointerup", endDrag);
     map.addEventListener("pointercancel", endDrag);
     window.addEventListener("resize", () => applyPan(pan.x, pan.y));
@@ -202,7 +210,8 @@ import { profile } from "../../data/profile";
   @keyframes pin-in { from { transform: scale(0); } }
   @keyframes pulse { to { box-shadow: 0 0 0 16px transparent; } }
 
-  .pl-sky { animation: fade-in 1.4s ease 4s backwards; }  /* clouds and planes wait for the 4s zoom to finish */
+  .pl-sky { animation: fade-in 1.4s ease 4s backwards; transition: transform 0.35s ease-out, opacity 0.5s ease; }
+  .map.no-clouds .pl-sky { opacity: 0; transition: transform 0.35s ease-out, opacity 0.25s ease; }  /* clouds and planes wait for the 4s zoom to finish */
   .pl-air { animation: fade-in 1s ease 4.6s backwards; pointer-events: none; }
   @keyframes fade-in { from { opacity: 0; } }
   .cloud {
