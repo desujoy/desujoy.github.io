@@ -1,0 +1,29 @@
+---
+import Base from "../layouts/Base.astro";
+import Section from "../components/Section.astro";
+import ProjectCard from "../components/ProjectCard.astro";
+import { projects } from "../data/projects";
+const featured = projects.filter((p) => p.featured);
+const more = projects.filter((p) => !p.featured);
+---
+<Base title="Projects" path="/projects" description="Selected projects: SigRemove, Simple File Vault, KeySafe Vault and DocSec.">
+  <h1>Projects</h1>
+  <p class="muted">A few things I've built, mostly backend and security. More on <a href="https://github.com/desujoy">GitHub</a>.</p>
+  <Section title="Featured">
+    {featured.map((p) => <ProjectCard project={p} />)}
+  </Section>
+  <Section title="More on GitHub">
+    <ul class="more">
+      {more.map((p) => (
+        <li>
+          <a href={p.repo}>{p.name}</a>
+          <span class="muted"> — {p.blurb}</span>
+        </li>
+      ))}
+    </ul>
+  </Section>
+</Base>
+<style>
+  .more { list-style: none; padding: 0; margin: 0; }
+  .more li { padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 0.95rem; overflow-wrap: anywhere; }
+</style>
