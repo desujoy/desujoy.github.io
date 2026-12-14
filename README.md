@@ -56,7 +56,7 @@ Any branch other than `main` is a preview deployment. `main` is production.
 
 The Cloudflare Pages project `sujoyde` is **Git-connected**, and GitHub Pages also serves `main` from the repo root. A merge triggers both, so do this first:
 
-1. **Cloudflare dashboard → Workers & Pages → sujoyde → Settings → Builds:** set the build command to `npm run build`, the output directory to `dist`, and a Node version of 22.23.4 or newer (Astro 7 requires it, e.g. env var `NODE_VERSION=22`). Otherwise the production build fails or keeps serving the old site.
+1. **Cloudflare build settings** (already applied to the project): build command `npm run build`, output `dist`. The Node version comes from the repo (`.node-version` and `[vars]` in `wrangler.toml`), because a `wrangler.toml` makes Cloudflare ignore dashboard variables.
 2. **Set the `GITHUB_TOKEN` secret** for Production if you want the GitHub strip (see above).
 3. **Decide on GitHub Pages.** Today it publishes `main` at `desujoy.github.io` using the legacy Jekyll build, so after a merge it would also publish `docs/`, `scripts/` and `tests/`. Either disable it (Settings → Pages) or add a workflow that publishes `dist/`.
 4. **Pushing a branch also starts a Git build.** A push of `astro-revamp` can replace the direct-upload preview at `astro-revamp.sujoyde.pages.dev`, so fix step 1 before pushing too.
