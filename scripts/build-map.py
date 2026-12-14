@@ -13,7 +13,7 @@ from PIL import Image, ImageEnhance, ImageOps
 
 import sys
 
-LAT, LNG = 22.57, 88.36             # keep in sync with src/data/profile.ts (city level)
+LAT, LNG = 22.65, 88.34             # keep in sync with src/data/profile.ts (city level)
 W, H = 1440, 400                    # 2x pixels of a 720x200 css banner
 T = 256                             # OSM tile size
 OUT = pathlib.Path(__file__).resolve().parent.parent / "public" / "map"

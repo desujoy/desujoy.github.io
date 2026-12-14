@@ -5,7 +5,7 @@ export const profile: Profile = {
   hero: "I build backends and cloud infrastructure, with a cybersecurity foundation.",
   role: "Backend Developer Intern",
   availability: { open: true, label: "Open to work" },
-  location: { label: "Kolkata, India", timeZone: "Asia/Kolkata", coords: { lat: 22.57, lng: 88.36 } },
+  location: { label: "Kolkata, India", timeZone: "Asia/Kolkata", coords: { lat: 22.65, lng: 88.34 } },
   email: "sujoydeofficial@gmail.com",
   links: [
     { label: "GitHub", href: "https://github.com/desujoy" },

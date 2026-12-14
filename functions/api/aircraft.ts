@@ -3,8 +3,8 @@ import { parseAircraft } from "../../src/lib/aircraft";
 // Live ADS-B feeds (free, no key). The browser cannot call them directly (no CORS headers), and proxying
 // keeps visitors' IP addresses away from third parties and the request volume on the free feeds low.
 const FEEDS = [
-  "https://api.adsb.lol/v2/point/22.57/88.36/60",
-  "https://opendata.adsb.fi/api/v2/lat/22.57/lon/88.36/dist/60",
+  "https://api.adsb.lol/v2/point/22.65/88.34/60",
+  "https://opendata.adsb.fi/api/v2/lat/22.65/lon/88.34/dist/60",
 ];
 
 async function fromFeed(url: string) {
