@@ -1,0 +1,46 @@
+---
+import Clock from "./Clock.astro";
+import { profile } from "../../data/profile";
+---
+<div class="map" role="img" aria-label={`Map of ${profile.location.label}`}>
+  <span class="pin" aria-hidden="true"></span>
+  <span class="chip"><span>{profile.location.label}</span><Clock /></span>
+  <a class="credit" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
+</div>
+<style>
+  .map {
+    position: relative;
+    height: 200px;
+    border-radius: 14px 14px 0 0;
+    border: 1px solid var(--border);
+    border-bottom: 0;
+    overflow: hidden;
+    background: var(--card) url("/map/kolkata-dark.webp") center / cover no-repeat;
+    -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent);
+    mask-image: linear-gradient(to bottom, #000 62%, transparent);
+  }
+  :global(:root[data-theme="light"]) .map { background-image: url("/map/kolkata-light.webp"); }
+  .pin {
+    position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px;
+    border-radius: 50%; background: var(--accent); border: 2px solid var(--bg);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent);
+    animation: pulse 2.4s ease-out infinite;
+  }
+  @keyframes pulse { to { box-shadow: 0 0 0 16px transparent; } }
+  .chip {
+    position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; align-items: center;
+    font-family: var(--mono); font-size: 0.78rem; padding: 4px 10px; border-radius: 8px;
+    background: color-mix(in srgb, var(--bg) 82%, transparent); border: 1px solid var(--border);
+    backdrop-filter: blur(4px);
+  }
+  .chip :global(.clock:not([hidden]))::before { content: "·"; margin-right: 6px; }
+  .credit {
+    position: absolute; left: 8px; top: 8px; font-size: 0.65rem; color: var(--muted);
+    background: color-mix(in srgb, var(--bg) 70%, transparent); padding: 1px 6px; border-radius: 6px; text-decoration: none;
+  }
+  @media (max-width: 520px) {
+    .map { height: 160px; }
+    .chip:has(.clock:not([hidden])) > span:first-child { display: none; }
+    .chip :global(.clock:not([hidden]))::before { content: none; }
+  }
+</style>

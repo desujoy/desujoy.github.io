@@ -3,7 +3,7 @@ export interface Profile {
   hero: string;
   role: string;
   availability: { open: boolean; label: string };
-  location: { label: string; timeZone: string };
+  location: { label: string; timeZone: string; coords: { lat: number; lng: number } };
   email: string;
   links: { label: string; href: string }[];
 }
