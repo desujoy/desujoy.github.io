@@ -9,10 +9,10 @@ const more = projects.filter((p) => !p.featured);
 <Base title="Projects" path="/projects" description="Selected projects: SigRemove, Simple File Vault, KeySafe Vault and DocSec.">
   <h1>Projects</h1>
   <p class="muted">A few things I've built, mostly backend and security. More on <a href="https://github.com/desujoy">GitHub</a>.</p>
-  <Section title="Featured">
+  <Section title="Featured" icon="lucide:star">
     {featured.map((p) => <ProjectCard project={p} />)}
   </Section>
-  <Section title="More on GitHub">
+  <Section title="More on GitHub" icon="lucide:git-branch">
     <ul class="more">
       {more.map((p) => (
         <li>

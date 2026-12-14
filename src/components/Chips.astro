@@ -1,0 +1,16 @@
+---
+import Icon from "./Icon.astro";
+import { iconNameForLabel } from "../lib/icons";
+interface Props { items: string[]; label?: string }
+const { items, label = "Technologies" } = Astro.props;
+---
+<ul class="chips" aria-label={label}>
+  {items.map((s) => {
+    const name = iconNameForLabel(s);
+    return <li>{name && <Icon name={name} size={13} />}{s}</li>;
+  })}
+</ul>
+<style>
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 10px 0 0; list-style: none; }
+  .chips li { display: inline-flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 0.75rem; border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; color: var(--muted); }
+</style>

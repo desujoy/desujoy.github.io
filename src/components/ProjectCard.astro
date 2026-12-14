@@ -1,17 +1,17 @@
 ---
 import type { Project } from "../data/types";
+import Chips from "./Chips.astro";
+import Icon from "./Icon.astro";
 interface Props { project: Project }
 const { project } = Astro.props;
 ---
 <article class="card proj">
   <h3>{project.name}</h3>
   <p class="muted">{project.blurb}</p>
-  <ul class="chips" aria-label="Technologies">
-    {project.stack.map((s) => <li>{s}</li>)}
-  </ul>
+  <Chips items={project.stack} />
   <p class="links">
-    <a href={project.repo}>Source</a>
-    {project.demo && <a href={project.demo}>Demo</a>}
+    <a href={project.repo}><Icon name="lucide:code" size={15} /> Source</a>
+    {project.demo && <a href={project.demo}><Icon name="lucide:arrow-up-right" size={15} /> Demo</a>}
   </p>
 </article>
 <style>

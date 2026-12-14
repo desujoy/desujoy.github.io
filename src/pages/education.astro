@@ -7,7 +7,7 @@ const certs = achievements.filter((a) => a.title.includes("Certificate"));
 ---
 <Base title="Education" path="/education" description="B.Tech in Computer Science & Engineering at VIT Bhopal University.">
   <h1>Education</h1>
-  <Section title="Degrees">
+  <Section title="Degrees" icon="lucide:graduation-cap">
     {education.map((e) => (
       <div class="card row">
         <div>
@@ -21,7 +21,7 @@ const certs = achievements.filter((a) => a.title.includes("Certificate"));
       </div>
     ))}
   </Section>
-  <Section title="Certifications">
+  <Section title="Certifications" icon="lucide:award">
     {certs.map((c) => (
       <div class="card">
         <a href={c.href}><strong>{c.title}</strong></a>

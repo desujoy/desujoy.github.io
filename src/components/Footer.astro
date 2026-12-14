@@ -1,6 +1,10 @@
 ---
+import Icon from "./Icon.astro";
 import { profile } from "../data/profile";
+const icons: Record<string, string> = { GitHub: "github", LinkedIn: "linkedin", Email: "lucide:mail" };
 ---
 <footer class="site">
-  {profile.links.map((l) => <a href={l.href} rel="me">{l.label}</a>)}
+  {profile.links.map((l) => (
+    <a href={l.href} rel="me"><Icon name={icons[l.label] ?? "lucide:arrow-up-right"} size={16} /> {l.label}</a>
+  ))}
 </footer>

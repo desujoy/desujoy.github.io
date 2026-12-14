@@ -29,9 +29,9 @@ const featured = projects.find((p) => p.featured)!;
     B.Tech in Computer Science &amp; Engineering at VIT Bhopal (2022–2026), with a cybersecurity focus and CTF results to show for it.
   </p>
 
-  <Section title="Stack"><StackTiles /></Section>
+  <Section title="Stack" icon="lucide:layers"><StackTiles /></Section>
 
-  <Section title="Now">
+  <Section title="Now" icon="lucide:briefcase">
     <a class="card block" href="/experience">
       <strong>{current.role}</strong> at {current.company}
       <span class="muted"> · {current.period}</span>
@@ -39,14 +39,14 @@ const featured = projects.find((p) => p.featured)!;
     </a>
   </Section>
 
-  <Section title="Featured project">
+  <Section title="Featured project" icon="lucide:code">
     <a class="card block" href="/projects">
       <strong>{featured.name}</strong>
       <p class="muted small">{featured.blurb}</p>
     </a>
   </Section>
 
-  <Section title="Live">
+  <Section title="Live" icon="lucide:activity">
     <NowPlaying />
     <GithubStrip />
   </Section>

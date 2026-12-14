@@ -53,9 +53,9 @@
 </script>
 <style>
   .music { margin-bottom: 12px; }
-  .heading { margin: 0 0 6px; font-family: var(--mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; }
-  .sub { margin-top: 12px; }
-  .track, .fallback { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  ol { margin: 0; padding-left: 20px; font-size: 0.92rem; }
-  ol li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .music :global(.heading) { margin: 0 0 6px; font-family: var(--mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; }
+  .music :global(.sub) { margin-top: 12px; }
+  .music :global(.track), .music :global(.fallback) { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .music :global(ol) { margin: 0; padding-left: 20px; font-size: 0.92rem; }
+  .music :global(ol li) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

@@ -1,6 +1,7 @@
 ---
 import Base from "../layouts/Base.astro";
 import Section from "../components/Section.astro";
+import Icon from "../components/Icon.astro";
 import { profile } from "../data/profile";
 import { education } from "../data/education";
 import { experience } from "../data/experience";
@@ -14,7 +15,7 @@ const certs = achievements.filter((a) => a.title.includes("Certificate"));
 <Base title="Resume" path="/resume" description="Resume of Sujoy De: education, experience, skills, projects and achievements.">
   <div class="top">
     <h1>Resume</h1>
-    <a class="dl card" href="/SujoyDe_Resume.pdf" download>Download PDF</a>
+    <a class="dl card" href="/SujoyDe_Resume.pdf" download><Icon name="lucide:download" size={16} /> Download PDF</a>
   </div>
   <p class="muted contact">
     {profile.location.label} ·

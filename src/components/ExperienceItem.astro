@@ -1,5 +1,6 @@
 ---
 import type { Experience } from "../data/types";
+import Chips from "./Chips.astro";
 interface Props { item: Experience }
 const { item } = Astro.props;
 ---
@@ -14,9 +15,7 @@ const { item } = Astro.props;
   <ul class="bullets">
     {item.bullets.map((b) => <li>{b}</li>)}
   </ul>
-  <ul class="chips" aria-label="Technologies">
-    {item.stack.map((s) => <li>{s}</li>)}
-  </ul>
+  <Chips items={item.stack} />
 </article>
 <style>
   .exp { margin-bottom: 32px; }

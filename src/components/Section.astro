@@ -1,8 +1,12 @@
 ---
-interface Props { title: string; id?: string }
-const { title, id } = Astro.props;
+import Icon from "./Icon.astro";
+interface Props { title: string; id?: string; icon?: string }
+const { title, id, icon } = Astro.props;
 ---
 <section id={id}>
-  <h2 class="label">{title}</h2>
+  <h2 class="label">{icon && <Icon name={icon} size={14} />}{title}</h2>
   <slot />
 </section>
+<style>
+  h2 :global(.icon) { margin-right: 8px; vertical-align: -0.15em; }
+</style>
