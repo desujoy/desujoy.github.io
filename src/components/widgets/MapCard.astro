@@ -3,7 +3,7 @@ import Clock from "./Clock.astro";
 import Icon from "../Icon.astro";
 import { profile } from "../../data/profile";
 ---
-<div class="map" role="img" aria-label={`Map of ${profile.location.label}`} title="Click to replay the zoom">
+<div class="map" data-lat={profile.location.coords.lat} data-lon={profile.location.coords.lng} role="img" aria-label={`Map of ${profile.location.label}`} title="Click to replay the zoom">
   <div class="pl pl-map"><div class="layer india"></div><div class="layer far"></div><div class="layer near"></div></div>
   <div class="pl pl-sky" aria-hidden="true">
     <span class="cloud" style="--x:60px;--y:8%;--w:260px;--d:95s;--delay:-30s;--o:0.55"></span>
@@ -12,12 +12,10 @@ import { profile } from "../../data/profile";
     <span class="cloud" style="--x:560px;--y:70%;--w:170px;--d:80s;--delay:-48s;--o:0.4"></span>
     <span class="cloud" style="--x:-40px;--y:20%;--w:230px;--d:105s;--delay:-85s;--o:0.5"></span>
   </div>
-  <div class="pl pl-air" aria-hidden="true">
-    <svg class="trails" width="748" height="228" viewBox="0 0 748 228"><path class="trail" style="--d:26s;--delay:4.8s" d="M -40 150 C 200 30, 430 215, 790 55" pathLength="1" /><path class="trail" style="--d:37s;--delay:16s" d="M 790 190 C 560 40, 300 215, -40 70" pathLength="1" /></svg>
-    <div class="plane-wrap" style="--d:26s;--delay:4.8s;offset-path:path('M -40 150 C 200 30, 430 215, 790 55')"><Icon name="lucide:plane" size={15} class="plane" /></div><div class="plane-wrap" style="--d:37s;--delay:16s;offset-path:path('M 790 190 C 560 40, 300 215, -40 70')"><Icon name="lucide:plane" size={13} class="plane" /></div>
-  </div>
+  <div class="pl pl-air" aria-hidden="true"></div>
+  <template id="plane-tpl"><div class="ac"><div class="ac-rot"><span class="trail"></span><Icon name="lucide:plane" size={16} class="plane" /></div></div></template>
   <span class="pin" aria-hidden="true"></span>
-  <span class="chip"><span>{profile.location.label}</span><Clock /></span>
+  <span class="chip"><span>{profile.location.label}</span><Clock /><span class="air-count" hidden></span></span>
   <a class="credit" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
 </div>
 <script>
@@ -48,6 +46,94 @@ import { profile } from "../../data/profile";
         map.addEventListener("pointerleave", () => set(0, 0));
       }
     }
+  }
+</script>
+<script>
+  import { project, advance, type Aircraft } from "../../lib/aircraft";
+
+  const map = document.querySelector<HTMLElement>(".map");
+  const air = map?.querySelector<HTMLElement>(".pl-air");
+  const tpl = document.getElementById("plane-tpl") as HTMLTemplateElement | null;
+  const countEl = map?.querySelector<HTMLElement>(".air-count");
+
+  if (map && air && tpl) {
+    const center = { lat: Number(map.dataset.lat), lon: Number(map.dataset.lon) };
+    const motionOk = matchMedia("(prefers-reduced-motion: no-preference)").matches;
+    const POLL_MS = 15_000;
+    const els = new Map<string, HTMLElement>();
+    let failures = 0;
+
+    // The banner is an image of 1440x400 "map pixels" covered into the layer, so one map pixel is `scale` css px.
+    const toPx = (lat: number, lon: number) => {
+      const scale = Math.max(air.clientWidth / 1440, air.clientHeight / 400);
+      const p = project(lat, lon, center);
+      return { x: p.x * scale, y: p.y * scale };
+    };
+    const inView = (p: { x: number; y: number }) => Math.abs(p.x) <= air.clientWidth / 2 + 30 && Math.abs(p.y) <= air.clientHeight / 2 + 30;
+    const place = (el: HTMLElement, p: { x: number; y: number }) => { el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`; };
+    const label = (a: Aircraft) => {
+      const alt = a.altFt >= 18000 ? `FL${Math.round(a.altFt / 100)}` : `${Math.round(a.altFt / 100) * 100} ft`;
+      return [a.callsign || a.id.toUpperCase(), a.type, alt].filter(Boolean).join(" · ");
+    };
+
+    async function refresh(): Promise<boolean> {
+      let list: Aircraft[];
+      try {
+        const res = await fetch("/api/aircraft");
+        if (!res.ok) throw new Error(String(res.status));
+        list = await res.json();
+        if (!Array.isArray(list)) throw new Error("bad payload");
+      } catch {
+        return false;
+      }
+      const seen = new Set<string>();
+      for (const a of list) {
+        const p0 = toPx(a.lat, a.lon);
+        const ahead = advance(a, POLL_MS / 1000);
+        const p1 = toPx(ahead.lat, ahead.lon);
+        if (!inView(p0) && !inView(p1)) continue;
+        seen.add(a.id);
+        let el = els.get(a.id);
+        const fresh = !el;
+        if (!el) {
+          el = (tpl!.content.firstElementChild as HTMLElement).cloneNode(true) as HTMLElement;
+          air!.append(el);
+          els.set(a.id, el);
+        }
+        el.title = label(a);
+        (el.firstElementChild as HTMLElement).style.transform = `rotate(${a.track - 90}deg)`;
+        el.style.transition = "none";
+        place(el, p0);
+        void el.offsetWidth; // commit the start position before animating to the predicted one
+        el.style.transition = motionOk ? `transform ${POLL_MS}ms linear, opacity 0.6s ease` : "opacity 0.6s ease";
+        if (motionOk) place(el, p1);
+        if (fresh) requestAnimationFrame(() => el!.classList.add("on"));
+      }
+      for (const [id, el] of els) {
+        if (seen.has(id)) continue;
+        els.delete(id);
+        el.classList.remove("on");
+        setTimeout(() => el.remove(), 700);
+      }
+      if (countEl) {
+        countEl.hidden = seen.size === 0;
+        countEl.textContent = seen.size === 1 ? "1 aircraft" : `${seen.size} aircraft`;
+      }
+      return true;
+    }
+
+    let timer = 0;
+    const loop = async () => {
+      if (!document.hidden) {
+        failures = (await refresh()) ? 0 : failures + 1;
+        if (failures >= 3) return; // feed is down: stop quietly, the map still works
+      }
+      if (motionOk) timer = window.setTimeout(loop, POLL_MS);
+    };
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && motionOk && failures < 3) { clearTimeout(timer); loop(); }
+    });
+    setTimeout(loop, 1500);
   }
 </script>
 <style>
@@ -93,7 +179,7 @@ import { profile } from "../../data/profile";
   @keyframes pulse { to { box-shadow: 0 0 0 16px transparent; } }
 
   .pl-sky { animation: fade-in 1.4s ease 4s backwards; }  /* clouds and planes wait for the 4s zoom to finish */
-  .pl-air { animation: fade-in 1s ease 4.6s backwards; }
+  .pl-air { animation: fade-in 1s ease 4.6s backwards; pointer-events: none; }
   @keyframes fade-in { from { opacity: 0; } }
   .cloud {
     position: absolute; left: var(--x); top: var(--y); width: var(--w); aspect-ratio: 200 / 64;
@@ -102,34 +188,23 @@ import { profile } from "../../data/profile";
     animation: drift var(--d) linear var(--delay) infinite; will-change: transform;
   }
   :global(:root[data-theme="light"]) .cloud { opacity: min(0.92, calc(var(--o) * 1.7)); filter: blur(2.5px) drop-shadow(0 9px 4px rgba(25, 40, 70, 0.3)); }
-  :global(:root[data-theme="light"]) .trail { stroke: #3d4b66; }
-  :global(:root[data-theme="light"]) .plane-wrap :global(.plane) { color: #fff; fill: #fff; filter: drop-shadow(0 0 2px rgba(20, 30, 55, 0.9)) drop-shadow(0 0 4px rgba(20, 30, 55, 0.5)); }
   :global(:root[data-theme="dark"]) .cloud { opacity: calc(var(--o) * 0.45); filter: blur(3px) brightness(0.85) drop-shadow(0 16px 6px rgba(0, 0, 0, 0.5)); }
   @keyframes drift {
     from { transform: translateX(calc(-1 * var(--x) - 360px)); }
     to { transform: translateX(calc(760px - var(--x))); }
   }
 
-  /* Planes follow real cubic-bezier paths (offset-path) and bank with the curve; the contrail is a dash
-     of the same path animated in lock-step, so it curves too. */
-  .trails { position: absolute; left: 0; top: 0; overflow: visible; }
-  .trail { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 0.2 3; stroke-dashoffset: 0.2; opacity: 0; animation: trail var(--d) linear var(--delay) infinite; }
-  .plane-wrap { position: absolute; left: 0; top: 0; offset-rotate: auto; offset-distance: 0%; opacity: 0; line-height: 0; animation: fly var(--d) linear var(--delay) infinite; will-change: offset-distance, opacity; }
-  .plane-wrap :global(.plane) { color: #fff; fill: #fff; stroke: none; transform: rotate(45deg); filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.55)); }
-  @keyframes fly {
-    0% { offset-distance: 0%; opacity: 0; }
-    3% { opacity: 1; }
-    37% { opacity: 1; }
-    40% { offset-distance: 100%; opacity: 0; }
-    100% { offset-distance: 100%; opacity: 0; }
-  }
-  @keyframes trail {
-    0% { stroke-dashoffset: 0.2; opacity: 0; }
-    3% { opacity: 0.6; }
-    37% { opacity: 0.6; }
-    40% { stroke-dashoffset: -1; opacity: 0; }
-    100% { stroke-dashoffset: -1; opacity: 0; }
-  }
+  /* Live aircraft (ADS-B via /api/aircraft). Elements are cloned from the template at runtime. */
+  .pl-air { --trail: rgba(255, 255, 255, 0.75); }
+  :global(:root[data-theme="light"]) .pl-air { --trail: rgba(40, 55, 85, 0.75); }
+  .ac { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; pointer-events: auto; will-change: transform; }
+  .ac.on { opacity: 1; }
+  .ac-rot { position: absolute; left: 0; top: 0; }
+  .ac-rot :global(.plane) { position: absolute; left: -8px; top: -8px; color: #fff; fill: #fff; stroke: none; transform: rotate(45deg); filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.6)); }
+  :global(:root[data-theme="light"]) .ac-rot :global(.plane) { filter: drop-shadow(0 0 2px rgba(20, 30, 55, 0.9)) drop-shadow(0 0 4px rgba(20, 30, 55, 0.5)); }
+  .trail { position: absolute; right: 7px; top: -1px; width: 64px; height: 2px; background: linear-gradient(to left, var(--trail), transparent); border-radius: 2px; }
+  .air-count { font-size: 0.72rem; color: var(--muted); }
+  .air-count:not([hidden])::before { content: "·"; margin-right: 6px; }
 
   .chip {
     position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; align-items: center;
