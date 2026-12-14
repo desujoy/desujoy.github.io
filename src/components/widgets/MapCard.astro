@@ -79,7 +79,7 @@ import { profile } from "../../data/profile";
   }
 </script>
 <script>
-  import { project, advance, trailSegments, dropAhead, type Aircraft, type Pt } from "../../lib/aircraft";
+  import { project, advance, trailSegments, dropAhead, routeLeg, type Aircraft, type Pt, type RouteAirport } from "../../lib/aircraft";
 
   const map = document.querySelector<HTMLElement>(".map");
   const air = map?.querySelector<HTMLElement>(".pl-air");
@@ -91,7 +91,7 @@ import { profile } from "../../data/profile";
     const POLL_MS = 15_000;
     const TRAIL_PX = 110;   // about 3 cm on screen
     const MAX_FIXES = 8;    // live positions remembered per plane; history from /api/trail adds up to 6x that
-    type Plane = { el: HTMLElement; fixes: Pt[]; from: Pt; to: Pt; t0: number; pos: Pt };
+    type Plane = { el: HTMLElement; fixes: Pt[]; from: Pt; to: Pt; t0: number; pos: Pt; callsign: string; geo: { lat: number; lon: number } };
     const planes = new Map<string, Plane>();
     let failures = 0;
 
@@ -103,10 +103,27 @@ import { profile } from "../../data/profile";
     };
     const nearEl = map.querySelector<HTMLElement>(".near")!;
     const inView = (p: Pt) => Math.abs(p.x) <= nearEl.offsetWidth / 2 + 30 && Math.abs(p.y) <= nearEl.offsetHeight / 2 + 30;
-    const label = (a: Aircraft) => {
-      const alt = a.altFt >= 18000 ? `FL${Math.round(a.altFt / 100)}` : `${Math.round(a.altFt / 100) * 100} ft`;
-      return [a.callsign || a.id.toUpperCase(), a.type, alt].filter(Boolean).join(" · ");
+    // Hover text is deliberately minimal: "ORG-DST · CALLSIGN" (just the callsign when no route is known).
+    const routes = new Map<string, RouteAirport[] | null>();
+    const setTitle = (p: Plane) => {
+      const leg = routeLeg(routes.get(p.callsign) ?? [], p.geo);
+      const text = [leg, p.callsign].filter(Boolean).join(" · ");
+      if (text) p.el.title = text; else p.el.removeAttribute("title");
     };
+    async function loadRoute(callsign: string) {
+      if (!callsign || routes.has(callsign) || !/^[a-z0-9]{2,8}$/i.test(callsign)) return;
+      routes.set(callsign, null); // mark as requested; stays null if there is no route
+      try {
+        const res = await fetch(`/api/route?callsign=${encodeURIComponent(callsign)}`);
+        if (!res.ok) return;
+        const airports = (await res.json()) as RouteAirport[];
+        if (!Array.isArray(airports)) return;
+        routes.set(callsign, airports);
+        for (const p of planes.values()) if (p.callsign === callsign) setTitle(p);
+      } catch {
+        /* callsign only */
+      }
+    }
 
     // Trails are drawn on one canvas covering the close-up image, so they pan with the map.
     const canvas = document.createElement("canvas");
@@ -197,10 +214,11 @@ import { profile } from "../../data/profile";
         if (!p) {
           const el = (tpl!.content.firstElementChild as HTMLElement).cloneNode(true) as HTMLElement;
           air!.append(el);
-          p = { el, fixes: [], from: fix, to: next, t0: now, pos: fix };
+          p = { el, fixes: [], from: fix, to: next, t0: now, pos: fix, callsign: a.callsign, geo: { lat: a.lat, lon: a.lon } };
           planes.set(a.id, p);
           requestAnimationFrame(() => el.classList.add("on"));
           void loadHistory(a.id, a.track);
+          void loadRoute(a.callsign);
         } else {
           p.from = fix; // snap to the real reported position, so the trail is exactly the reported path
           p.to = next;
@@ -209,7 +227,9 @@ import { profile } from "../../data/profile";
         const last = p.fixes[p.fixes.length - 1];
         if (!last || last.x !== fix.x || last.y !== fix.y) p.fixes.push(fix);
         if (p.fixes.length > MAX_FIXES * 6) p.fixes.shift();
-        p.el.title = label(a);
+        p.callsign = a.callsign;
+        p.geo = { lat: a.lat, lon: a.lon };
+        setTitle(p);
         (p.el.firstElementChild as HTMLElement).style.transform = `rotate(${a.track - 90}deg)`;
       }
       for (const [id, p] of planes) {

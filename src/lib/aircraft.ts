@@ -107,3 +107,36 @@ export function dropAhead(points: Pt[], ref: Pt, trackDeg: number): Pt[] {
   while (out.length && (out[out.length - 1].x - ref.x) * hx + (out[out.length - 1].y - ref.y) * hy > 0) out.pop();
   return out;
 }
+
+export type RouteAirport = { code: string; lat: number; lon: number };
+
+/** Reads the airports (in route order) from a vrs-standing-data route file: IATA code, falling back to ICAO. */
+export function parseRoute(json: unknown): RouteAirport[] {
+  const list = (json as { _airports?: unknown } | null)?._airports;
+  if (!Array.isArray(list)) return [];
+  const out: RouteAirport[] = [];
+  for (const a of list as Record<string, unknown>[]) {
+    const code = (typeof a?.iata === "string" && a.iata) || (typeof a?.icao === "string" && a.icao) || "";
+    if (!code || typeof a.lat !== "number" || typeof a.lon !== "number") continue;
+    out.push({ code, lat: a.lat, lon: a.lon });
+  }
+  return out;
+}
+
+/** "ORG-DST" for the leg of the route the plane is on: the consecutive airport pair whose line passes closest to it. */
+export function routeLeg(airports: RouteAirport[], pos: { lat: number; lon: number }): string | null {
+  if (airports.length < 2) return null;
+  const k = Math.cos((pos.lat * Math.PI) / 180);
+  let best = 0;
+  let bestDist = Infinity;
+  for (let i = 0; i < airports.length - 1; i++) {
+    const ax = airports[i].lon * k, ay = airports[i].lat;
+    const bx = airports[i + 1].lon * k, by = airports[i + 1].lat;
+    const px = pos.lon * k, py = pos.lat;
+    const len2 = (bx - ax) ** 2 + (by - ay) ** 2;
+    const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / len2));
+    const d = Math.hypot(px - (ax + t * (bx - ax)), py - (ay + t * (by - ay)));
+    if (d < bestDist) { bestDist = d; best = i; }
+  }
+  return `${airports[best].code}-${airports[best + 1].code}`;
+}

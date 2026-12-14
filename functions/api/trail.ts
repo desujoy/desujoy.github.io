@@ -11,7 +11,8 @@ export async function onRequestGet(context: { request: Request }): Promise<Respo
       headers: { "User-Agent": "sujoyde-portfolio" },
       signal: AbortSignal.timeout(5000),
     });
-    if (res.status === 404) return new Response("No trace for that aircraft", { status: 404 });
+    // no trace for this aircraft is a normal answer: 200 with an empty list (a 404 would print red errors in visitors' consoles)
+    if (res.status === 404) return Response.json([], { headers: { "Cache-Control": "public, max-age=20" } });
     if (!res.ok) throw new Error(`feed ${res.status}`);
     const points = parseTrace(await res.json(), 150, 3);
     return Response.json(points, { headers: { "Cache-Control": "public, max-age=20" } });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseAircraft, project, advance, trailSegments, parseTrace, dropAhead } from "../src/lib/aircraft";
+import { parseAircraft, project, advance, trailSegments, parseTrace, dropAhead, parseRoute, routeLeg } from "../src/lib/aircraft";
 
 describe("parseAircraft", () => {
   it("keeps airborne aircraft with a position and trims the callsign", () => {
@@ -135,5 +135,35 @@ describe("dropAhead", () => {
     expect(dropAhead(pts, { x: 10, y: 0 }, 90)).toEqual(pts);
     dropAhead([{ x: 20, y: 0 }], { x: 10, y: 0 }, 90);
     expect(pts).toHaveLength(2);
+  });
+});
+
+describe("parseRoute", () => {
+  it("reads the airports of a standing-data route, using the IATA code and falling back to ICAO", () => {
+    const out = parseRoute({ _airports: [{ iata: "GAU", icao: "VEGT", lat: 26.1, lon: 91.5 }, { iata: "", icao: "VECC", lat: 22.65, lon: 88.44 }] });
+    expect(out).toEqual([{ code: "GAU", lat: 26.1, lon: 91.5 }, { code: "VECC", lat: 22.65, lon: 88.44 }]);
+  });
+  it("skips airports without coordinates or any code, and survives garbage", () => {
+    expect(parseRoute({ _airports: [{ iata: "AAA" }, { lat: 1, lon: 2 }, { iata: "BBB", lat: 1, lon: 2 }] })).toEqual([{ code: "BBB", lat: 1, lon: 2 }]);
+    expect(parseRoute({})).toEqual([]);
+    expect(parseRoute(null)).toEqual([]);
+    expect(parseRoute({ _airports: "x" })).toEqual([]);
+  });
+});
+
+describe("routeLeg", () => {
+  const dxb = { code: "DXB", lat: 25.25, lon: 55.36 };
+  const rgn = { code: "RGN", lat: 16.9, lon: 96.13 };
+  const pnh = { code: "PNH", lat: 11.55, lon: 104.84 };
+  it("is null for fewer than two airports", () => {
+    expect(routeLeg([], { lat: 0, lon: 0 })).toBeNull();
+    expect(routeLeg([dxb], { lat: 0, lon: 0 })).toBeNull();
+  });
+  it("is simply origin-destination for a two airport route", () => {
+    expect(routeLeg([dxb, rgn], { lat: 22, lon: 80 })).toBe("DXB-RGN");
+  });
+  it("picks the leg the plane is flying on a multi-stop route", () => {
+    expect(routeLeg([dxb, rgn, pnh], { lat: 22.7, lon: 88.0 })).toBe("DXB-RGN"); // over Bengal, heading to Yangon
+    expect(routeLeg([dxb, rgn, pnh], { lat: 14, lon: 100.5 })).toBe("RGN-PNH");   // past Yangon, on to Phnom Penh
   });
 });

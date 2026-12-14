@@ -28,9 +28,11 @@ describe("GET /api/trail", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(trace))));
     expect((await call("?hex=89646A")).status).toBe(200);
   });
-  it("returns 404 when the feed has no trace for the aircraft", async () => {
+  it("answers 200 with an empty list when the feed has no trace for the aircraft (no console-error noise)", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("nope", { status: 404 })));
-    expect((await call("?hex=896464")).status).toBe(404);
+    const res = await call("?hex=896464");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual([]);
   });
   it("returns 503 when the feed is unreachable or sends invalid JSON", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("network"); }));
