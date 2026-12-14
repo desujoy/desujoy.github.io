@@ -1,0 +1,27 @@
+---
+import type { Experience } from "../data/types";
+interface Props { item: Experience }
+const { item } = Astro.props;
+---
+<article class="exp">
+  <header>
+    <h3>
+      {item.role},
+      {item.companyUrl ? <a href={item.companyUrl}>{item.company}</a> : item.company}
+    </h3>
+    <p class="muted meta">{item.period} · {item.place}</p>
+  </header>
+  <ul class="bullets">
+    {item.bullets.map((b) => <li>{b}</li>)}
+  </ul>
+  <ul class="chips" aria-label="Technologies">
+    {item.stack.map((s) => <li>{s}</li>)}
+  </ul>
+</article>
+<style>
+  .exp { margin-bottom: 32px; }
+  h3 { margin: 0; font-size: 1.1rem; }
+  .meta { margin: 2px 0 10px; font-size: 0.9rem; }
+  .bullets { margin: 0; padding-left: 20px; }
+  .bullets li { margin-bottom: 6px; }
+</style>

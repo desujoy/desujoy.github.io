@@ -1,0 +1,74 @@
+---
+import Base from "../layouts/Base.astro";
+import Section from "../components/Section.astro";
+import { profile } from "../data/profile";
+import { education } from "../data/education";
+import { experience } from "../data/experience";
+import { skillGroups } from "../data/skills";
+import { projects } from "../data/projects";
+import { achievements } from "../data/achievements";
+const keysafe = projects.find((p) => p.slug === "keysafe-vault")!;
+const wins = achievements.filter((a) => !a.title.includes("Certificate"));
+const certs = achievements.filter((a) => a.title.includes("Certificate"));
+---
+<Base title="Resume" path="/resume" description="Resume of Sujoy De: education, experience, skills, projects and achievements.">
+  <div class="top">
+    <h1>Resume</h1>
+    <a class="dl card" href="/SujoyDe_Resume.pdf" download>Download PDF</a>
+  </div>
+  <p class="muted contact">
+    {profile.location.label} ·
+    <a href={`mailto:${profile.email}`}>{profile.email}</a> ·
+    <a href="https://www.linkedin.com/in/sujoy-de">linkedin.com/in/sujoy-de</a> ·
+    <a href="https://github.com/desujoy">github.com/desujoy</a>
+  </p>
+
+  <Section title="Education">
+    {education.map((e) => (
+      <p class="line"><strong>{e.school}</strong>, {e.degree} <span class="muted">({e.period}, {e.score})</span></p>
+    ))}
+  </Section>
+
+  <Section title="Experience">
+    {experience.map((e) => (
+      <div class="entry">
+        <p class="line"><strong>{e.role}</strong>, {e.company} <span class="muted">({e.period}, {e.place})</span></p>
+        <ul>{e.bullets.map((b) => <li>{b}</li>)}</ul>
+      </div>
+    ))}
+  </Section>
+
+  <Section title="Technical Skills">
+    {skillGroups.map((g) => <p class="line"><strong>{g.label}:</strong> {g.items.join(", ")}</p>)}
+  </Section>
+
+  <Section title="Projects">
+    <div class="entry">
+      <p class="line"><strong>{keysafe.name}</strong> <a href={keysafe.repo}>Source Code</a></p>
+      <p class="line muted">{keysafe.blurb}</p>
+    </div>
+  </Section>
+
+  <Section title="Achievements">
+    <ul>{wins.map((a) => <li><a href={a.href}><strong>{a.title}</strong></a>: {a.detail}</li>)}</ul>
+  </Section>
+
+  <Section title="Certifications">
+    <ul>{certs.map((a) => <li><a href={a.href}><strong>{a.title}</strong></a>: {a.detail}</li>)}</ul>
+  </Section>
+</Base>
+<style>
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .dl { text-decoration: none; padding: 8px 14px; font-size: 0.9rem; }
+  .contact { font-size: 0.92rem; }
+  .line { margin: 0 0 8px; }
+  .entry { margin-bottom: 14px; }
+  ul { margin: 6px 0 0; padding-left: 20px; }
+  li { margin-bottom: 4px; }
+  @media print {
+    :global(header.site), :global(footer.site), :global(.skip), .dl { display: none !important; }
+    :global(:root), :global(:root[data-theme="dark"]) { --bg: #fff; --fg: #000; --muted: #333; --border: #ccc; --card: #fff; --accent: #000; }
+    :global(body) { font-size: 10.5pt; line-height: 1.35; }
+    :global(h2.label) { margin: 14px 0 6px; color: #000; }
+  }
+</style>

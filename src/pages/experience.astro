@@ -1,0 +1,12 @@
+---
+import Base from "../layouts/Base.astro";
+import ExperienceItem from "../components/ExperienceItem.astro";
+import { experience } from "../data/experience";
+---
+<Base title="Experience" path="/experience" description="Backend and software engineering internships: Kirat IT Solutions, KwkJob AI and Visakwik.">
+  <h1>Experience</h1>
+  <p class="muted">Three internships across backend, automation and cloud infrastructure.</p>
+  <div style="margin-top: 28px">
+    {experience.map((item) => <ExperienceItem item={item} />)}
+  </div>
+</Base>
