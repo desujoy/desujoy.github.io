@@ -44,3 +44,25 @@ describe("onRequestGet", () => {
     expect(await res.json()).toHaveLength(14);
   });
 });
+
+// GitHub's calendar is Sunday-first weeks, and the strip draws 7 rows per column, so the days it gets must start on a Sunday
+describe("whole weeks", () => {
+  const sundayStart = Date.UTC(2026, 4, 24); // Sunday 24 May 2026
+  const iso = (n: number) => new Date(sundayStart + n * 86400000).toISOString().slice(0, 10);
+  const weeks = Array.from({ length: 30 }, (_, w) => ({
+    contributionDays: Array.from({ length: w === 29 ? 3 : 7 }, (_, d) => day(iso(w * 7 + d), 1)), // the current week is only partly over
+  }));
+  const calendar = { data: { user: { contributionsCollection: { contributionCalendar: { weeks } } } } };
+
+  it("shapeContributions can keep just the last N weeks", () => {
+    const days = shapeContributions(fixture, 1);
+    expect(days).toHaveLength(7);
+    expect(days[0].date).toBe("2026-12-13");
+  });
+  it("the endpoint returns the last 26 whole weeks, so the first day is a Sunday and the grid rows line up", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(calendar), { status: 200 })));
+    const days = (await (await onRequestGet({ env: { GITHUB_TOKEN: "x" } })).json()) as { date: string }[];
+    expect(new Date(days[0].date + "T00:00:00Z").getUTCDay()).toBe(0);
+    expect(days).toHaveLength(25 * 7 + 3); // 25 full weeks plus the partial current one
+  });
+});

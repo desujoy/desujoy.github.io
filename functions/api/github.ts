@@ -13,7 +13,7 @@ export async function onRequestGet(context: { env: { GITHUB_TOKEN?: string } }):
       body: JSON.stringify({ query: QUERY }),
     });
     if (!res.ok) return new Response("GitHub error", { status: 503 });
-    const days = shapeContributions(await res.json()).slice(-WEEKS * 7);
+    const days = shapeContributions(await res.json(), WEEKS);
     if (days.length === 0) return new Response("No contribution data", { status: 503 });
     return Response.json(days, { headers: { "Cache-Control": "public, max-age=3600" } });
   } catch {
