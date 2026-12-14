@@ -1,8 +1,64 @@
 ---
 import Base from "../layouts/Base.astro";
 import Section from "../components/Section.astro";
+import StackTiles from "../components/StackTiles.astro";
+import { profile } from "../data/profile";
+import { experience } from "../data/experience";
+import { projects } from "../data/projects";
+
+const current = experience[0];
+const featured = projects.find((p) => p.featured)!;
 ---
 <Base title="Sujoy De" path="/">
-  <h1>Sujoy De</h1>
-  <Section title="Placeholder"><p class="muted">Landing page arrives in Task 4.</p></Section>
+  <div class="intro">
+    <img src="/dp.jpeg" alt="Portrait of Sujoy De" width="72" height="72" />
+    <div>
+      <h1>{profile.hero}</h1>
+      <p class="status">
+        <span class="dot" aria-hidden="true"></span>
+        <span>{profile.availability.label}</span>
+        <span class="muted">· {profile.location.label}</span>
+        <span id="clock-slot" class="muted"></span>
+      </p>
+    </div>
+  </div>
+  <p>
+    I'm Sujoy De, a B.Tech student in Computer Science &amp; Engineering at VIT Bhopal. I work on backend systems:
+    data pipelines, Kafka consumers and AWS deployments with Terraform. My degree work is in cybersecurity,
+    and I still play CTFs.
+  </p>
+
+  <Section title="Stack"><StackTiles /></Section>
+
+  <Section title="Now">
+    <a class="card block" href="/experience">
+      <strong>{current.role}</strong> at {current.company}
+      <span class="muted"> · {current.period}</span>
+      <p class="muted small">{current.bullets[4]}</p>
+    </a>
+  </Section>
+
+  <Section title="Featured project">
+    <a class="card block" href="/projects">
+      <strong>{featured.name}</strong>
+      <p class="muted small">{featured.blurb}</p>
+    </a>
+  </Section>
+
+  <Section title="Live">
+    <div id="music-slot" class="slot"></div>
+    <div id="github-slot" class="slot"></div>
+  </Section>
 </Base>
+
+<style>
+  .intro { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 8px; }
+  .intro img { border-radius: 50%; object-fit: cover; border: 1px solid var(--border); flex: none; }
+  .intro h1 { font-size: 1.5rem; margin-bottom: 8px; }
+  .status { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0; font-size: 0.95rem; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); display: inline-block; }
+  .block { display: block; text-decoration: none; }
+  .block:hover { border-color: var(--accent); color: inherit; }
+  .small { font-size: 0.92rem; margin: 6px 0 0; }
+  .slot { margin-bottom: 12px; }
+</style>

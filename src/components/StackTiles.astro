@@ -1,0 +1,12 @@
+---
+const tiles = ["Python", "TypeScript", "Go", "Rust", "AWS", "Kubernetes", "Kafka", "PostgreSQL"];
+---
+<ul class="tiles" aria-label="Core stack">
+  {tiles.map((t) => <li>{t}</li>)}
+</ul>
+<style>
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; list-style: none; padding: 0; margin: 0; }
+  .tiles li { border: 1px solid var(--border); background: var(--card); border-radius: 10px; padding: 14px 8px; text-align: center; font-family: var(--mono); font-size: 0.8rem; transition: border-color 0.15s, transform 0.15s; }
+  .tiles li:hover { border-color: var(--accent); transform: translateY(-2px); }
+  @media (max-width: 520px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+</style>
