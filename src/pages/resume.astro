@@ -68,8 +68,9 @@ const certs = achievements.filter((a) => a.title.includes("Certificate"));
   li { margin-bottom: 4px; }
   @media print {
     :global(header.site), :global(footer.site), :global(.skip), .dl { display: none !important; }
-    :global(:root), :global(:root[data-theme="dark"]) { --bg: #fff; --fg: #000; --muted: #333; --border: #ccc; --card: #fff; --accent: #000; }
-    :global(body) { font-size: 10.5pt; line-height: 1.35; }
-    :global(h2.label) { margin: 14px 0 6px; color: #000; }
+    :global(:root), :global(:root[data-theme="dark"]), :global(:root[data-theme="light"]) { --bg: #fff; --fg: #000; --muted: #333; --border: #ccc; --card: #fff; --accent: #000; }
+    :global(body) { font-size: 10.5pt; line-height: 1.35; background: #fff; }
+    :global(h2.label) { margin: 14px 0 6px; color: #000; break-after: avoid; } /* a heading always stays with what follows it */
+    .entry { break-inside: avoid; } /* a role or project stays on one page */
   }
 </style>
