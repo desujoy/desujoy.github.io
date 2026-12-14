@@ -17,7 +17,6 @@ import { WEATHER_ICONS } from "../../lib/weather";
   <template id="plane-tpl"><div class="ac" title=""><div class="ac-rot"><Icon name="lucide:plane" size={16} class="plane" /></div><div class="tip"></div></div></template>
   <span class="pin" aria-hidden="true"></span>
   <span class="chip"><span>{profile.location.label}</span><Clock /><span class="wx" hidden><button type="button" class="wx-btn">{WEATHER_ICONS.map((n) => <span class="wx-ic" data-icon={n} hidden><Icon name={n} size={15} /></span>)}</button><span class="wx-temp"></span></span></span>
-  <a class="credit" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
 </div>
 <script>
   import { subscribe, cyclePreview } from "../../lib/weatherStore";
@@ -436,10 +435,6 @@ import { WEATHER_ICONS } from "../../lib/weather";
   .wx-btn[data-preview] { outline: 1px dashed var(--accent); outline-offset: 3px; } /* a preview, not the real sky */
   .wx-ic { display: inline-flex; }
   .wx-ic[hidden] { display: none; }
-  .credit {
-    position: absolute; left: 8px; top: 8px; font-size: 0.65rem; color: var(--muted);
-    background: color-mix(in srgb, var(--bg) 70%, transparent); padding: 1px 6px; border-radius: 6px; text-decoration: none;
-  }
   .chip { white-space: nowrap; }
   @media (max-width: 380px) { /* the very narrowest phones: a touch smaller so "Kolkata, India · time · weather" stays on one line */
     .chip { font-size: 0.7rem; gap: 4px; padding: 4px 8px; right: 8px; }
@@ -448,6 +443,5 @@ import { WEATHER_ICONS } from "../../lib/weather";
     .map { height: 160px; }
     .cloud:nth-child(n + 4) { display: none; }
     .chip :global(.clock-zone) { display: none; } /* "GMT+5:30" is the first thing to go on a small screen */
-    .credit { top: 46px; } /* the chip is wide here, so the (required) map credit drops to a second row instead of colliding with it */
   }
 </style>

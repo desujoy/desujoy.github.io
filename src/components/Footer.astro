@@ -1,10 +1,23 @@
 ---
 import Icon from "./Icon.astro";
 import { profile } from "../data/profile";
+interface Props { credits?: boolean }
+const { credits = false } = Astro.props;
 const icons: Record<string, string> = { GitHub: "github", LinkedIn: "linkedin", Email: "lucide:mail" };
 ---
 <footer class="site">
   {profile.links.map((l) => (
     <a href={l.href} rel="me"><Icon name={icons[l.label] ?? "lucide:arrow-up-right"} size={16} /> {l.label}</a>
   ))}
+  {credits && (
+    <p class="credits">
+      Map © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> ·
+      Weather by <a href="https://open-meteo.com">Open-Meteo</a> ·
+      Flights from <a href="https://adsb.lol">adsb.lol</a>
+    </p>
+  )}
 </footer>
+<style>
+  .credits { flex-basis: 100%; margin: 0; font-size: 0.78rem; line-height: 1.5; }
+  .credits a { text-decoration-color: var(--border); }
+</style>
