@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { getMusicState } from "../src/lib/listenbrainz";
+import { getMusicState, coverUrl } from "../src/lib/listenbrainz";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -82,5 +82,43 @@ describe("headingFor", () => {
   });
   it("has no track heading when there is no track, even if top tracks exist", () => {
     expect(headingFor({ nowPlaying: null, lastPlayed: null, top: [{ ...t, count: 3 }] })).toBeNull();
+  });
+});
+
+const RELEASE = "45f1e49b-fa11-4dfd-a048-92991a883978";
+
+describe("coverUrl", () => {
+  it("points at the 250px thumbnail on the Cover Art Archive", () => {
+    expect(coverUrl(42041485577, RELEASE)).toBe(`https://coverartarchive.org/release/${RELEASE}/42041485577-250.jpg`);
+  });
+  it("is undefined without both ids, or with ids that are not a number and a UUID", () => {
+    expect(coverUrl(undefined, RELEASE)).toBeUndefined();
+    expect(coverUrl(42041485577, undefined)).toBeUndefined();
+    expect(coverUrl(42041485577, "../../evil")).toBeUndefined();
+    expect(coverUrl("12/../3" as unknown as number, RELEASE)).toBeUndefined();
+    expect(coverUrl(-5, RELEASE)).toBeUndefined();
+  });
+});
+
+describe("cover art on tracks", () => {
+  const withArt = (title: string, artist: string) => ({ track_metadata: { track_name: title, artist_name: artist, mbid_mapping: { caa_id: 42041485577, caa_release_mbid: RELEASE } } });
+  it("gives the playing and last-played track their cover when ListenBrainz knows it", async () => {
+    const f = fakeFetch({
+      playing: () => json({ payload: { count: 1, listens: [withArt("Little Bit Better", "Caleb Hearn")] } }),
+      listens: () => json({ payload: { listens: [withArt("Another", "X")] } }),
+    });
+    const s = await getMusicState("sujoyde", f);
+    expect(s.nowPlaying?.art).toBe(coverUrl(42041485577, RELEASE));
+    expect(s.lastPlayed?.art).toBe(coverUrl(42041485577, RELEASE));
+  });
+  it("gives top tracks their cover from the stats fields", async () => {
+    const f = fakeFetch({ stats: () => json({ payload: { recordings: [{ track_name: "T", artist_name: "A", listen_count: 3, caa_id: 42041485577, caa_release_mbid: RELEASE }] } }) });
+    expect((await getMusicState("sujoyde", f)).top[0].art).toBe(coverUrl(42041485577, RELEASE));
+  });
+  it("leaves art out when there is no mapping, so a track without a cover is still fine", async () => {
+    const f = fakeFetch({ playing: () => json({ payload: { count: 1, listens: [listen("Bairan", "BANJAARE")] } }) });
+    const s = await getMusicState("sujoyde", f);
+    expect(s.nowPlaying).toEqual({ title: "Bairan", artist: "BANJAARE" });
+    expect("art" in (s.nowPlaying ?? {})).toBe(false);
   });
 });

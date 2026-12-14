@@ -8,6 +8,26 @@
   import { getMusicState, headingFor } from "../../lib/listenbrainz";
 
   const root = document.getElementById("music-slot");
+  // A small cover beside the text. It fades in once loaded, and is removed (not left as a blank box) if there is none or it fails.
+  const withCover = (art: string | undefined, size: number, text: HTMLElement) => {
+    const row = document.createElement("div");
+    row.className = "row";
+    if (art) {
+      const img = document.createElement("img");
+      img.className = "art";
+      img.width = img.height = size;
+      img.alt = "";
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.referrerPolicy = "no-referrer";
+      img.addEventListener("load", () => img.classList.add("ready"));
+      img.addEventListener("error", () => img.remove());
+      img.src = art;
+      row.append(img);
+    }
+    row.append(text);
+    return row;
+  };
   const run = async () => {
     if (!root) return;
     const state = await getMusicState(root.dataset.user ?? "sujoyde");
@@ -32,7 +52,7 @@
       by.className = "by muted";
       by.textContent = current.artist;
       line.append(strong, by);
-      root.append(line);
+      root.append(withCover(current.art, 48, line));
     }
 
     if (state.top.length) {
@@ -47,7 +67,9 @@
         const by = document.createElement("span");
         by.className = "by muted";
         by.textContent = t.artist;
-        li.append(title, by);
+        const text = document.createElement("div");
+        text.append(title, by);
+        li.append(withCover(t.art, 32, text));
         ol.append(li);
       }
       root.append(sub, ol);
@@ -63,9 +85,14 @@
   .music :global(.fallback) { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* the song name wraps in full (long titles are never cut off); the artist sits on the next line, on one line */
   .music :global(.track) { margin: 0; min-width: 0; display: flex; flex-direction: column; }
-  .music :global(.track strong), .music :global(ol li > span:first-child) { overflow-wrap: anywhere; }
+  .music :global(.track strong), .music :global(ol li > div > span:first-child) { overflow-wrap: anywhere; }
+  .music :global(.row) { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .music :global(.row > :not(.art)) { min-width: 0; flex: 1; }
+  .music :global(.art) { flex: none; border-radius: 6px; background: var(--border); object-fit: cover; opacity: 0; transition: opacity 0.3s ease; }
+  .music :global(.art.ready) { opacity: 1; }
   .music :global(.by) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.86rem; }
   .music :global(ol) { margin: 0; padding-left: 20px; font-size: 0.92rem; }
   .music :global(ol li) { min-width: 0; margin-bottom: 4px; }
-  .music :global(ol li > span) { display: block; }
+  .music :global(ol li span) { display: block; }
+  .music :global(ol .row) { gap: 10px; }
 </style>

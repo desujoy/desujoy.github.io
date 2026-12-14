@@ -1,4 +1,4 @@
-export type Track = { title: string; artist: string };
+export type Track = { title: string; artist: string; art?: string };
 export type MusicState = {
   nowPlaying: Track | null;
   lastPlayed: Track | null;
@@ -20,9 +20,19 @@ async function getJson(url: string, fetchFn: typeof fetch): Promise<any | null> 
   }
 }
 
+/** The 250px front cover on the Cover Art Archive, or undefined unless both ids look right (a number and a UUID). */
+export function coverUrl(caaId: unknown, releaseMbid: unknown): string | undefined {
+  const id = typeof caaId === "number" ? caaId : NaN;
+  if (!Number.isInteger(id) || id <= 0) return undefined;
+  if (typeof releaseMbid !== "string" || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(releaseMbid)) return undefined;
+  return `https://coverartarchive.org/release/${releaseMbid}/${id}-250.jpg`;
+}
+
 const toTrack = (l: any): Track | null => {
   const m = l?.track_metadata;
-  return m?.track_name ? { title: m.track_name, artist: m.artist_name ?? "" } : null;
+  if (!m?.track_name) return null;
+  const art = coverUrl(m.mbid_mapping?.caa_id, m.mbid_mapping?.caa_release_mbid);
+  return { title: m.track_name, artist: m.artist_name ?? "", ...(art ? { art } : {}) };
 };
 
 export async function getMusicState(user: string, fetchFn: typeof fetch = fetch): Promise<MusicState> {
@@ -39,7 +49,10 @@ export async function getMusicState(user: string, fetchFn: typeof fetch = fetch)
   const recordings: any[] = val(stats)?.payload?.recordings ?? [];
   const top = recordings
     .filter((r) => r?.track_name)
-    .map((r) => ({ title: r.track_name, artist: r.artist_name ?? "", count: Number(r.listen_count) || 0 }));
+    .map((r) => {
+      const art = coverUrl(r.caa_id, r.caa_release_mbid);
+      return { title: r.track_name, artist: r.artist_name ?? "", count: Number(r.listen_count) || 0, ...(art ? { art } : {}) };
+    });
 
   return { nowPlaying, lastPlayed, top };
 }
