@@ -43,6 +43,14 @@ import { WEATHER_ICONS } from "../../lib/weather";
       map.classList.remove("loading");
       map.removeAttribute("aria-busy");
       document.documentElement.classList.remove("map-wait");
+      // So switching theme does not blink the map while the other set downloads: fetch it when the browser is idle,
+      // unless the visitor is on data saver or a slow connection (then it loads on demand, as before).
+      const conn = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+      if (!conn?.saveData && (!conn?.effectiveType || conn.effectiveType === "4g")) {
+        const warm = () => { for (const u of mapImages(theme === "light" ? "dark" : "light")) void loadImage(u).catch(() => {}); };
+        if ("requestIdleCallback" in window) (window as any).requestIdleCallback(warm, { timeout: 6000 });
+        else setTimeout(warm, 3000);
+      }
     });
     // Live weather for the map's city: emoji + temperature in the chip. Clicking the emoji previews other skies
     // (and the page's background effects); the real weather is always the default and comes back by itself.

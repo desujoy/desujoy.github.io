@@ -31,7 +31,7 @@ scripts/build-public-resume.sh   # reads ~/code/resume/SujoyDe_Resume.tex
 - **Credits:** the map (OpenStreetMap, ODbL), weather (Open-Meteo, CC BY 4.0) and flights (adsb.lol, ODbL) each require credit. It is shown in the footer of the home page (`src/components/Footer.astro`); `tests/credits.test.ts` fails if it is removed.
 - **Hero highlight:** "Backends", "Cloud Infrastructure" and "Cybersecurity" (`src/lib/hero.ts`, styled in `src/pages/index.astro`) look like selected text on the map-dot blue: same glyphs, only background and ink change. After the map zoom ends (4 s) they sweep on one by one, then the "Open to work" dot pulses three times. The finished look is the base style, so reduced motion just shows it.
 - **Open to work:** the status under the heading is a `mailto:` link to the public email. On hover or keyboard focus the label swaps to "Reach out" and an envelope slides out; touch screens (no hover) always show the envelope, and a tap opens an email. The heading's top is level with the photo (side by side on phones too).
-- **Clock:** `Intl.DateTimeFormat` in `Asia/Kolkata`, updates every 30 s.
+- **Clock:** `Intl.DateTimeFormat` in `Asia/Kolkata`; it flips exactly on the minute, and pauses in hidden tabs. On small screens the "GMT+5:30" part is hidden.
 - **Music:** the browser calls the public [ListenBrainz](https://listenbrainz.org) API for user `sujoyde` (now playing, last played, top tracks once ListenBrainz computes stats). Song name on one line (wrapping in full), artist on the next, with a small cover from the [Cover Art Archive](https://coverartarchive.org) when ListenBrainz knows the release (the image is requested straight from there with no referrer; no cover or a failed load just leaves the text). No key needed. On any failure the card falls back to a link.
 - **GitHub activity:** `functions/api/github.ts` is a Cloudflare Pages Function that queries the GitHub GraphQL API and caches for an hour. It needs a token:
 
@@ -39,7 +39,9 @@ scripts/build-public-resume.sh   # reads ~/code/resume/SujoyDe_Resume.tex
   npx wrangler pages secret put GITHUB_TOKEN --project-name sujoyde
   ```
 
-  Without the token the endpoint returns 503 and the strip removes itself.
+  Without the token the endpoint returns 503 and the strip removes itself. The strip shows the last 26 whole (Sunday-first) weeks.
+
+  **Current state:** the Production secret was set from the GitHub CLI login (`gh auth token`), whose scopes are `repo`, `workflow`, `gist` and `read:org`. That is far more than this endpoint needs (it only reads public contribution counts), so replace it when convenient with a fine-grained personal access token that has no extra permissions (public data only), using the command above. Preview deployments use a separate secret environment that is not set, so the strip is hidden on `astro-revamp.sujoyde.pages.dev`; locally, put the token in a git-ignored `.dev.vars` for `wrangler pages dev`.
 
 ## Deploy
 
