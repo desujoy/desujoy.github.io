@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseAircraft, project, advance } from "../src/lib/aircraft";
+import { parseAircraft, project, advance, trailSegments, parseTrace, dropAhead } from "../src/lib/aircraft";
 
 describe("parseAircraft", () => {
   it("keeps airborne aircraft with a position and trims the callsign", () => {
@@ -64,5 +64,76 @@ describe("advance", () => {
   });
   it("does not move at zero seconds", () => {
     expect(advance(base, 0)).toEqual({ lat: 0, lon: 0 });
+  });
+});
+
+describe("trailSegments", () => {
+  it("returns nothing for fewer than two points", () => {
+    expect(trailSegments([], 100)).toEqual([]);
+    expect(trailSegments([{ x: 1, y: 1 }], 100)).toEqual([]);
+  });
+  it("walks from the head (last point) backwards and fades with distance from the head", () => {
+    const segs = trailSegments([{ x: 0, y: 0 }, { x: 50, y: 0 }], 100);
+    expect(segs).toEqual([{ from: { x: 50, y: 0 }, to: { x: 0, y: 0 }, alpha: 0.75 }]);
+  });
+  it("cuts the tail so the trail is never longer than maxLen", () => {
+    const segs = trailSegments([{ x: 0, y: 0 }, { x: 200, y: 0 }], 100);
+    expect(segs).toHaveLength(1);
+    expect(segs[0].from).toEqual({ x: 200, y: 0 });
+    expect(segs[0].to).toEqual({ x: 100, y: 0 });
+    expect(segs[0].alpha).toBeCloseTo(0.5, 6);
+  });
+  it("follows the real, bent path through every recorded point", () => {
+    const segs = trailSegments([{ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 30, y: 40 }], 100);
+    expect(segs.map((s) => [s.from, s.to])).toEqual([
+      [{ x: 30, y: 40 }, { x: 30, y: 0 }],
+      [{ x: 30, y: 0 }, { x: 0, y: 0 }],
+    ]);
+    expect(segs[0].alpha).toBeGreaterThan(segs[1].alpha);
+  });
+  it("skips zero-length steps (a plane that has not moved between fixes)", () => {
+    const segs = trailSegments([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 0 }], 100);
+    expect(segs).toHaveLength(1);
+  });
+});
+
+describe("parseTrace", () => {
+  // tar1090 trace rows: [secondsSinceTimestamp, lat, lon, altitude, groundSpeed, track, flags]
+  const trace = (rows: unknown[]) => ({ icao: "a1", timestamp: 1000, trace: rows });
+  it("returns positions oldest first", () => {
+    const out = parseTrace(trace([[0, 22.0, 88.0, 3000, 200, 90, 0], [10, 22.1, 88.1, 3100, 200, 90, 0]]), 600, 0);
+    expect(out).toEqual([{ lat: 22.0, lon: 88.0 }, { lat: 22.1, lon: 88.1 }]);
+  });
+  it("keeps only the last `windowSec` seconds, measured from the newest point", () => {
+    const out = parseTrace(trace([[0, 1, 1, 0, 0, 0, 0], [100, 2, 2, 0, 0, 0, 0], [190, 3, 3, 0, 0, 0, 0], [200, 4, 4, 0, 0, 0, 0]]), 60, 0);
+    expect(out.map((p) => p.lat)).toEqual([3, 4]);
+  });
+  it("thins out points closer together than `minGapSec`", () => {
+    const rows = [[0, 1, 1], [1, 2, 2], [2, 3, 3], [6, 4, 4], [7, 5, 5], [12, 6, 6]];
+    const out = parseTrace(trace(rows), 600, 5);
+    expect(out.map((p) => p.lat)).toEqual([1, 4, 6]);
+  });
+  it("skips rows without a numeric position and survives garbage", () => {
+    expect(parseTrace(trace([[0, null, null], [5, "x", 1], [9, 22, 88]]), 600, 0)).toEqual([{ lat: 22, lon: 88 }]);
+    expect(parseTrace({}, 600, 0)).toEqual([]);
+    expect(parseTrace(null, 600, 0)).toEqual([]);
+    expect(parseTrace({ trace: "nope" }, 600, 0)).toEqual([]);
+  });
+});
+
+describe("dropAhead", () => {
+  it("removes trailing points that lie ahead of the reference along the heading (east)", () => {
+    const kept = dropAhead([{ x: 0, y: 0 }, { x: 5, y: 0 }, { x: 12, y: 0 }], { x: 10, y: 0 }, 90);
+    expect(kept).toEqual([{ x: 0, y: 0 }, { x: 5, y: 0 }]);
+  });
+  it("uses the heading, so for a northbound plane 'ahead' is up the screen (smaller y)", () => {
+    const kept = dropAhead([{ x: 0, y: 10 }, { x: 0, y: -5 }], { x: 0, y: 0 }, 0);
+    expect(kept).toEqual([{ x: 0, y: 10 }]);
+  });
+  it("keeps everything that is behind, and does not mutate its input", () => {
+    const pts = [{ x: 0, y: 0 }, { x: 3, y: 0 }];
+    expect(dropAhead(pts, { x: 10, y: 0 }, 90)).toEqual(pts);
+    dropAhead([{ x: 20, y: 0 }], { x: 10, y: 0 }, 90);
+    expect(pts).toHaveLength(2);
   });
 });
