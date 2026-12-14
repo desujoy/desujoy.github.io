@@ -62,4 +62,4 @@ The Cloudflare Pages project `sujoyde` is **Git-connected**, and GitHub Pages al
 4. **Pushing a branch also starts a Git build.** A push of `astro-revamp` can replace the direct-upload preview at `astro-revamp.sujoyde.pages.dev`, so fix step 1 before pushing too.
 5. **Squash-merge.** Early commits on this branch contained the owner's phone number in test and plan files; a squash merge keeps that out of `main`'s history.
 
-The old single-page site is still in the repo root (`index.html`, `assets/`, `vendor/`) until it is retired.
+The previous single-page site is archived in `legacy/v1/` (phone number redacted); it is not part of the build.
