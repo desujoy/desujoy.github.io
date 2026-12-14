@@ -1,0 +1,6 @@
+---
+import { profile } from "../data/profile";
+---
+<footer class="site">
+  {profile.links.map((l) => <a href={l.href} rel="me">{l.label}</a>)}
+</footer>
