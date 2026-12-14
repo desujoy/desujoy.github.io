@@ -2,8 +2,9 @@
 import Clock from "./Clock.astro";
 import Icon from "../Icon.astro";
 import { profile } from "../../data/profile";
+import { WEATHER_ICONS } from "../../lib/weather";
 ---
-<div class="map" data-lat={profile.location.coords.lat} data-lon={profile.location.coords.lng} role="img" aria-label={`Map of ${profile.location.label}`} title="Drag to explore">
+<div class="map" data-place={profile.location.label.split(",")[0]} data-lat={profile.location.coords.lat} data-lon={profile.location.coords.lng} role="img" aria-label={`Map of ${profile.location.label}`} title="Drag to explore">
   <div class="pl pl-map"><div class="layer india"></div><div class="layer far"></div><div class="layer near"></div></div>
   <div class="pl pl-sky" aria-hidden="true">
     <span class="cloud" style="--x:60px;--y:8%;--w:260px;--d:95s;--delay:-30s;--o:0.55"></span>
@@ -15,12 +16,36 @@ import { profile } from "../../data/profile";
   <div class="pl pl-air" aria-hidden="true"></div>
   <template id="plane-tpl"><div class="ac"><div class="ac-rot"><Icon name="lucide:plane" size={16} class="plane" /></div></div></template>
   <span class="pin" aria-hidden="true"></span>
-  <span class="chip"><span>{profile.location.label}</span><Clock /></span>
+  <span class="chip"><span>{profile.location.label}</span><Clock /><span class="wx" hidden><button type="button" class="wx-btn">{WEATHER_ICONS.map((n) => <span class="wx-ic" data-icon={n} hidden><Icon name={n} size={15} /></span>)}</button><span class="wx-temp"></span></span></span>
   <a class="credit" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
 </div>
 <script>
+  import { subscribe, cyclePreview } from "../../lib/weatherStore";
+  import { weatherIcon, kindLabel } from "../../lib/weather";
+
   const map = document.querySelector<HTMLElement>(".map");
   if (map) {
+    // Live weather for the map's city: emoji + temperature in the chip. Clicking the emoji previews other skies
+    // (and the page's background effects); the real weather is always the default and comes back by itself.
+    const wx = map.querySelector<HTMLElement>(".wx")!;
+    const emoji = wx.querySelector<HTMLButtonElement>(".wx-btn")!;
+    const temp = wx.querySelector<HTMLElement>(".wx-temp")!;
+    const place = map.dataset.place ?? "";
+    subscribe((s) => {
+      if (!s) return;
+      wx.hidden = false;
+      const name = weatherIcon(s.kind, s.isDay);
+      for (const ic of emoji.querySelectorAll<HTMLElement>(".wx-ic")) ic.hidden = ic.dataset.icon !== name; // show only the current icon
+      temp.textContent = `${s.tempC}°C`;
+      emoji.toggleAttribute("data-preview", s.preview);
+      const label = s.preview
+        ? `Previewing ${kindLabel(s.kind).toLowerCase()}. Click for the next sky; the live weather returns after the last.`
+        : `${kindLabel(s.kind)} in ${place} right now. Click to preview other weather.`;
+      emoji.title = label;
+      emoji.setAttribute("aria-label", label);
+    });
+    emoji.addEventListener("click", cyclePreview);
+
     const motionOk = matchMedia("(prefers-reduced-motion: no-preference)").matches;
 
     // Drag to pan, up to the edge of the (larger-than-the-banner) close-up image.
@@ -38,7 +63,7 @@ import { profile } from "../../data/profile";
       map.style.setProperty("--dy", `${pan.y.toFixed(1)}px`);
     };
     map.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0 || introRunning() || (e.target as HTMLElement).closest("a")) return;
+      if (e.button !== 0 || introRunning() || (e.target as HTMLElement).closest("a, button")) return;
       clearTimeout(cloudTimer);
       map.classList.add("no-clouds"); // clouds don't move with the map, so hide them while it is being dragged
       drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: pan.x, oy: pan.y };
@@ -340,6 +365,13 @@ import { profile } from "../../data/profile";
     backdrop-filter: blur(4px);
   }
   .chip :global(.clock:not([hidden]))::before { content: "·"; margin-right: 6px; }
+  .wx { display: inline-flex; align-items: center; gap: 5px; }
+  .wx:not([hidden])::before { content: "·"; margin-right: 1px; }
+  .wx-btn { display: inline-flex; background: none; border: 0; padding: 1px; margin: 0; color: inherit; line-height: 1; cursor: pointer; border-radius: 6px; transition: transform 0.2s ease; }
+  .wx-btn:hover { transform: scale(1.15); }
+  .wx-btn[data-preview] { outline: 1px dashed var(--accent); outline-offset: 3px; } /* a preview, not the real sky */
+  .wx-ic { display: inline-flex; }
+  .wx-ic[hidden] { display: none; }
   .credit {
     position: absolute; left: 8px; top: 8px; font-size: 0.65rem; color: var(--muted);
     background: color-mix(in srgb, var(--bg) 70%, transparent); padding: 1px 6px; border-radius: 6px; text-decoration: none;

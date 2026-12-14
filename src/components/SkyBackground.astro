@@ -1,0 +1,156 @@
+---
+import { profile } from "../data/profile";
+const { lat, lng } = profile.location.coords;
+const place = profile.location.label.split(",")[0];
+
+// Tiles of rain streaks / snowflakes as SVG masks: random but seeded, and kept inside the tile so the pattern repeats cleanly.
+function tile(size: number, seed: number, count: number, shape: (x: number, y: number, r: () => number) => string) {
+  let a = seed;
+  const r = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  let body = "";
+  for (let i = 0; i < count; i++) body += shape(4 + r() * (size - 40), 4 + r() * (size - 40), r);
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}'>${body}</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+const streak = (x: number, y: number, r: () => number) => { const l = 13 + r() * 12; return `<path d='M${x.toFixed(1)} ${y.toFixed(1)}l${(-l * 0.16).toFixed(1)} ${l.toFixed(1)}' stroke='#000' stroke-width='0.9' stroke-linecap='round' fill='none'/>`; };
+const flake = (x: number, y: number, r: () => number) => `<circle cx='${x.toFixed(1)}' cy='${y.toFixed(1)}' r='${(0.9 + r() * 1.1).toFixed(2)}' fill='#000'/>`;
+const fx = [
+  `--rain1:${tile(240, 11, 16, streak)}`,
+  `--rain2:${tile(360, 29, 20, streak)}`,
+  `--snow1:${tile(300, 7, 22, flake)}`,
+  `--snow2:${tile(460, 43, 26, flake)}`,
+].join(";");
+---
+<div class="sky" aria-hidden="true" data-lat={lat} data-lon={lng} data-place={place} style={fx}>
+  <div class="glow"></div>
+  <div class="clouds"><i class="puff p1"></i><i class="puff p2"></i><i class="puff p3"></i></div>
+  <div class="fog"><i class="band b1"></i><i class="band b2"></i></div>
+  <div class="stars"></div>
+  <div class="rain r1"></div><div class="rain r2"></div>
+  <div class="snow s1"></div><div class="snow s2"></div>
+  <div class="flash"></div>
+  <div class="grain"></div>
+</div>
+<script>
+  import { sunPosition, skyColor, starLevel, skyPhase } from "../lib/sky";
+  import { tintSky, effectsFor, type WeatherKind } from "../lib/weather";
+  import { subscribe } from "../lib/weatherStore";
+
+  const sky = document.querySelector<HTMLElement>(".sky");
+  if (sky) {
+    const lat = Number(sky.dataset.lat), lon = Number(sky.dataset.lon), place = sky.dataset.place ?? "";
+
+    // A few stars, placed once with a fixed seed so every visit sees the same sky. They only show at night, in the dark theme.
+    const stars = sky.querySelector<HTMLElement>(".stars")!;
+    let seed = 20261214;
+    const rnd = () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    for (let i = 0; i < 38; i++) {
+      const s = document.createElement("i");
+      s.className = "star";
+      const size = rnd() < 0.18 ? 2 : 1;
+      s.style.cssText = `left:${(rnd() * 100).toFixed(2)}%;top:${(rnd() * 72).toFixed(2)}%;width:${size}px;height:${size}px;--lo:${(0.12 + rnd() * 0.25).toFixed(2)};--hi:${(0.5 + rnd() * 0.45).toFixed(2)};--d:${(3.5 + rnd() * 5).toFixed(1)}s;--delay:-${(rnd() * 9).toFixed(1)}s`;
+      stars.append(s);
+    }
+
+    let kind: WeatherKind = "clear"; // the weather shapes the glow and the effects; clear until the real reading arrives
+    const update = () => {
+      const now = new Date();
+      const { altitude, hourAngle } = sunPosition(now, lat, lon);
+      const c = tintSky(skyColor(altitude), kind);
+      sky.style.setProperty("--sr", String(c.r));
+      sky.style.setProperty("--sg", String(c.g));
+      sky.style.setProperty("--sb", String(c.b));
+      sky.style.setProperty("--sa", String(c.a));
+      sky.style.setProperty("--sx", `${(50 + 46 * Math.sin(hourAngle)).toFixed(1)}%`); // the glow travels east to west with the sun
+      sky.style.setProperty("--stars", String(starLevel(altitude) * (1 - 0.85 * effectsFor(kind).clouds))); // cloud hides the stars
+      document.querySelector(".map .chip")?.setAttribute("title", `${skyPhase(altitude, hourAngle < 0)} in ${place}`);
+    };
+    const applyWeather = (k: WeatherKind) => {
+      kind = k;
+      const e = effectsFor(k);
+      for (const name of ["clouds", "fog", "rain", "snow"] as const) {
+        sky.style.setProperty(`--e-${name}`, String(e[name]));
+        sky.classList.toggle(`fx-${name}`, e[name] > 0);
+      }
+      sky.classList.toggle("fx-flash", e.flash);
+      update();
+    };
+    subscribe((s) => applyWeather(s ? s.kind : "clear"));
+    update();
+    requestAnimationFrame(() => sky.classList.add("on")); // fades in gently once the colour is set
+    setInterval(update, 60_000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) update(); });
+  }
+</script>
+<style>
+  .sky {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+    opacity: 0; transition: opacity 2s ease;
+    --k: 0.2; /* overall strength of the glow */
+  }
+  .sky.on { opacity: 1; }
+  .sky { --ink: 255 255 255; } /* the colour the weather effects are drawn in: pale on dark, slate on light */
+  :global(:root[data-theme="light"]) .sky { --k: 0.17; --ink: 82 98 126; }
+  .glow {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(62% 36% at var(--sx, 50%) -6%, rgb(var(--sr, 150) var(--sg, 195) var(--sb, 255) / calc(var(--sa, 0.5) * var(--k))) 0%, transparent 74%),
+      radial-gradient(135% 68% at 50% -24%, rgb(var(--sr, 150) var(--sg, 195) var(--sb, 255) / calc(var(--sa, 0.5) * var(--k) * 0.5)) 0%, transparent 72%);
+  }
+  .stars { position: absolute; inset: 0; opacity: var(--stars, 0); transition: opacity 4s ease; }
+  :global(:root[data-theme="light"]) .stars { display: none; }
+  .stars :global(.star) { position: absolute; border-radius: 50%; background: #fff; opacity: var(--lo); animation: twinkle var(--d) ease-in-out var(--delay) infinite alternate; }
+  @keyframes twinkle { to { opacity: var(--hi); } }
+  /* film grain: breaks up the gradient banding and makes the glow feel like light, not paint */
+  .grain {
+    position: absolute; inset: 0; opacity: 0.045;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  :global(:root[data-theme="light"]) .grain {
+    opacity: 0.06;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* ---- weather effects: all hidden until the sky calls for them, each cross-fading over 2.5s ---- */
+  .clouds, .fog, .rain, .snow, .flash { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity 2.5s ease, visibility 0s linear 2.5s; }
+  .sky.fx-clouds .clouds, .sky.fx-fog .fog, .sky.fx-rain .rain, .sky.fx-snow .snow, .sky.fx-flash .flash { visibility: visible; transition: opacity 2.5s ease, visibility 0s; }
+  .sky.fx-clouds .clouds { opacity: var(--e-clouds, 0); }
+  .sky.fx-fog .fog { opacity: var(--e-fog, 0); }
+
+  .puff { position: absolute; width: 58vw; height: 24vh; border-radius: 50%; background: rgb(var(--ink) / 0.2); filter: blur(48px); animation: drift 110s ease-in-out infinite alternate; }
+  .p1 { left: -12vw; top: -7vh; }
+  .p2 { left: 38vw; top: 3vh; width: 50vw; height: 20vh; animation-duration: 150s; animation-delay: -60s; }
+  .p3 { left: 12vw; top: 15vh; width: 44vw; height: 16vh; animation-duration: 130s; animation-delay: -95s; background: rgb(var(--ink) / 0.14); }
+  @keyframes drift { to { transform: translateX(16vw); } }
+
+  .band { position: absolute; left: -20%; width: 140%; height: 34vh; background: linear-gradient(90deg, transparent, rgb(var(--ink) / 0.13) 30%, rgb(var(--ink) / 0.13) 70%, transparent); filter: blur(26px); animation: drift 90s ease-in-out infinite alternate; }
+  .b1 { top: 8vh; }
+  .b2 { top: 40vh; animation-duration: 120s; animation-delay: -50s; }
+
+  /* falling particles: the pattern is a mask (so it takes the theme's ink colour) on a layer that slides down exactly one tile */
+  .rain, .snow { top: -460px; background: rgb(var(--ink)); }
+  .rain { -webkit-mask-repeat: repeat; mask-repeat: repeat; }
+  .snow { -webkit-mask-repeat: repeat; mask-repeat: repeat; }
+  .sky.fx-rain .r1 { opacity: calc(var(--e-rain, 0) * 0.16); }
+  .sky.fx-rain .r2 { opacity: calc(var(--e-rain, 0) * 0.08); }
+  .r1 { -webkit-mask-image: var(--rain1); mask-image: var(--rain1); -webkit-mask-size: 240px 240px; mask-size: 240px 240px; animation: fall-240 0.85s linear infinite; }
+  .r2 { -webkit-mask-image: var(--rain2); mask-image: var(--rain2); -webkit-mask-size: 360px 360px; mask-size: 360px 360px; animation: fall-360 1.3s linear infinite; }
+  @keyframes fall-240 { to { transform: translateY(240px); } }
+  @keyframes fall-360 { to { transform: translateY(360px); } }
+  .sky.fx-snow .s1 { opacity: calc(var(--e-snow, 0) * 0.45); }
+  .sky.fx-snow .s2 { opacity: calc(var(--e-snow, 0) * 0.28); }
+  .s1 { -webkit-mask-image: var(--snow1); mask-image: var(--snow1); -webkit-mask-size: 300px 300px; mask-size: 300px 300px; animation: fall-300 14s linear infinite; }
+  .s2 { -webkit-mask-image: var(--snow2); mask-image: var(--snow2); -webkit-mask-size: 460px 460px; mask-size: 460px 460px; animation: fall-460 22s linear infinite; }
+  @keyframes fall-300 { to { transform: translateY(300px); } }
+  @keyframes fall-460 { to { transform: translateY(460px); } }
+
+  /* lightning: two quick flickers of the sky every so often */
+  .flash { background: radial-gradient(85% 55% at 50% 0%, rgb(255 255 255 / 0.2), transparent 72%); }
+  :global(:root[data-theme="light"]) .flash { background: radial-gradient(85% 55% at 50% 0%, rgb(90 100 150 / 0.14), transparent 72%); }
+  .sky.fx-flash .flash { animation: strike 13s linear infinite; }
+  @keyframes strike { 0%, 100% { opacity: 0; } 61% { opacity: 0; } 61.4% { opacity: 1; } 62.2% { opacity: 0.15; } 62.9% { opacity: 0.85; } 65% { opacity: 0; } }
+
+  /* still weather is fine for people who asked for less motion, but falling particles are not */
+  @media (prefers-reduced-motion: reduce) { .rain, .snow, .flash { display: none; } }
+  @media print { .sky { display: none; } }
+</style>
