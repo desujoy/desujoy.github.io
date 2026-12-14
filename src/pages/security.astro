@@ -1,0 +1,35 @@
+---
+import Base from "../layouts/Base.astro";
+import Section from "../components/Section.astro";
+import { achievements } from "../data/achievements";
+const ctfs = achievements.filter((a) => !a.title.includes("Certificate"));
+const writeups = [
+  { name: "hackthebox", href: "https://github.com/desujoy/hackthebox", note: "Notes and writeups for Hack The Box." },
+  { name: "picoctf", href: "https://github.com/desujoy/picoctf", note: "Notes and writeups for picoCTF." },
+  { name: "cyber-apocalypse-2023", href: "https://github.com/desujoy/cyber-apocalypse-2023", note: "Hack The Box Cyber Apocalypse 2023: The Cursed Mission." },
+];
+---
+<Base title="Security" path="/security" description="Capture-the-flag results and security writeups.">
+  <h1>Security</h1>
+  <p class="muted">My degree work is in cybersecurity. This is where the CTF results and writeups live.</p>
+  <Section title="CTF results" icon="lucide:flag">
+    {ctfs.map((c) => (
+      <div class="card item">
+        <a href={c.href}><strong>{c.title}</strong></a>
+        <p class="muted small">{c.detail}</p>
+      </div>
+    ))}
+  </Section>
+  <Section title="Writeups" icon="lucide:file-text">
+    {writeups.map((w) => (
+      <div class="card item">
+        <a href={w.href}><strong>{w.name}</strong></a>
+        <p class="muted small">{w.note}</p>
+      </div>
+    ))}
+  </Section>
+</Base>
+<style>
+  .item { margin-bottom: 10px; }
+  .small { margin: 4px 0 0; font-size: 0.92rem; }
+</style>

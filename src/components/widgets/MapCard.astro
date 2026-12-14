@@ -1,0 +1,491 @@
+---
+import Clock from "./Clock.astro";
+import Icon from "../Icon.astro";
+import { profile } from "../../data/profile";
+import { WEATHER_ICONS } from "../../lib/weather";
+---
+<div class="map" data-place={profile.location.label.split(",")[0]} data-lat={profile.location.coords.lat} data-lon={profile.location.coords.lng} role="img" aria-label={`Map of ${profile.location.label}`} title="Drag to explore">
+  <script is:inline>
+    // Runs while the page is still being read, so the loading state is there from the first paint: the map stays hidden (and the zoom,
+    // and the hero highlights that follow it, stay unstarted) until its three images are in. The timer is only a safety net.
+    (function () {
+      var m = document.currentScript.parentElement, h = document.documentElement;
+      m.classList.add("loading");
+      m.setAttribute("aria-busy", "true");
+      if (matchMedia("(prefers-reduced-motion: no-preference)").matches) h.classList.add("map-wait");
+      setTimeout(function () { m.classList.remove("loading"); m.removeAttribute("aria-busy"); h.classList.remove("map-wait"); }, 20000);
+    })();
+  </script>
+  <span class="map-loading" aria-hidden="true"><span class="ld"></span>Loading map</span>
+  <div class="pl pl-map"><div class="layer india"></div><div class="layer far"></div><div class="layer near"></div></div>
+  <div class="pl pl-sky" aria-hidden="true">
+    <span class="cloud" style="--x:60px;--y:8%;--w:260px;--d:95s;--delay:-30s;--o:0.55"></span>
+    <span class="cloud" style="--x:380px;--y:34%;--w:190px;--d:70s;--delay:-12s;--o:0.45"></span>
+    <span class="cloud" style="--x:200px;--y:58%;--w:320px;--d:120s;--delay:-70s;--o:0.5"></span>
+    <span class="cloud" style="--x:560px;--y:70%;--w:170px;--d:80s;--delay:-48s;--o:0.4"></span>
+    <span class="cloud" style="--x:-40px;--y:20%;--w:230px;--d:105s;--delay:-85s;--o:0.5"></span>
+  </div>
+  <div class="pl pl-air" aria-hidden="true"></div>
+  <template id="plane-tpl"><div class="ac" title=""><div class="ac-rot"><Icon name="lucide:plane" size={16} class="plane" /></div><div class="tip"></div></div></template>
+  <span class="pin" aria-hidden="true"></span>
+  <span class="chip"><span>{profile.location.label}</span><Clock /><span class="wx" hidden><button type="button" class="wx-btn">{WEATHER_ICONS.map((n) => <span class="wx-ic" data-icon={n} hidden><Icon name={n} size={15} /></span>)}</button><span class="wx-temp"></span></span></span>
+</div>
+<script>
+  import { subscribe, cyclePreview } from "../../lib/weatherStore";
+  import { weatherIcon, kindLabel } from "../../lib/weather";
+  import { mapImages, whenLoaded, loadImage } from "../../lib/mapLoad";
+
+  const map = document.querySelector<HTMLElement>(".map");
+  if (map) {
+    // The map shows "Loading map" until all three zoom images (for the current theme) are downloaded and decoded; then the zoom starts.
+    const theme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+    void whenLoaded(mapImages(theme), loadImage).then(() => {
+      map.classList.remove("loading");
+      map.removeAttribute("aria-busy");
+      document.documentElement.classList.remove("map-wait");
+      // So switching theme does not blink the map while the other set downloads: fetch it when the browser is idle,
+      // unless the visitor is on data saver or a slow connection (then it loads on demand, as before).
+      const conn = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+      if (!conn?.saveData && (!conn?.effectiveType || conn.effectiveType === "4g")) {
+        const warm = () => { for (const u of mapImages(theme === "light" ? "dark" : "light")) void loadImage(u).catch(() => {}); };
+        if ("requestIdleCallback" in window) (window as any).requestIdleCallback(warm, { timeout: 6000 });
+        else setTimeout(warm, 3000);
+      }
+    });
+    // Live weather for the map's city: emoji + temperature in the chip. Clicking the emoji previews other skies
+    // (and the page's background effects); the real weather is always the default and comes back by itself.
+    const wx = map.querySelector<HTMLElement>(".wx")!;
+    const emoji = wx.querySelector<HTMLButtonElement>(".wx-btn")!;
+    const temp = wx.querySelector<HTMLElement>(".wx-temp")!;
+    const place = map.dataset.place ?? "";
+    subscribe((s) => {
+      if (!s) return;
+      wx.hidden = false;
+      const name = weatherIcon(s.kind, s.isDay);
+      for (const ic of emoji.querySelectorAll<HTMLElement>(".wx-ic")) ic.hidden = ic.dataset.icon !== name; // show only the current icon
+      temp.textContent = `${s.tempC}°C`;
+      emoji.toggleAttribute("data-preview", s.preview);
+      const label = s.preview
+        ? `Previewing ${kindLabel(s.kind).toLowerCase()}. Click for the next sky; the live weather returns after the last.`
+        : `${kindLabel(s.kind)} in ${place} right now. Click to preview other weather.`;
+      emoji.title = label;
+      emoji.setAttribute("aria-label", label);
+    });
+    emoji.addEventListener("click", cyclePreview);
+
+    const motionOk = matchMedia("(prefers-reduced-motion: no-preference)").matches;
+
+    // Drag to pan, up to the edge of the (larger-than-the-banner) close-up image.
+    const near = map.querySelector<HTMLElement>(".near")!;
+    let pan = { x: 0, y: 0 };
+    let cloudTimer = 0;
+    let drag: { id: number; sx: number; sy: number; ox: number; oy: number } | null = null;
+    const introRunning = () => map.getAnimations().some((a) => (a as CSSAnimation).animationName === "zoom");
+    const clamp = (v: number, max: number) => Math.max(-max, Math.min(max, v));
+    const applyPan = (x: number, y: number) => {
+      const mx = Math.max(0, (near.offsetWidth - map.clientWidth) / 2 - 8);
+      const my = Math.max(0, (near.offsetHeight - map.clientHeight) / 2 - 8);
+      pan = { x: clamp(x, mx), y: clamp(y, my) };
+      map.style.setProperty("--dx", `${pan.x.toFixed(1)}px`);
+      map.style.setProperty("--dy", `${pan.y.toFixed(1)}px`);
+    };
+    map.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || map.classList.contains("loading") || introRunning() || (e.target as HTMLElement).closest("a, button, .ac")) return;
+      clearTimeout(cloudTimer);
+      map.classList.add("no-clouds"); // clouds don't move with the map, so hide them while it is being dragged
+      drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: pan.x, oy: pan.y };
+      map.setPointerCapture(e.pointerId);
+      map.classList.add("dragging");
+    });
+    map.addEventListener("pointermove", (e) => {
+      if (drag && e.pointerId === drag.id) applyPan(drag.ox + e.clientX - drag.sx, drag.oy + e.clientY - drag.sy);
+    });
+    const endDrag = () => {
+      if (!drag) return;
+      drag = null;
+      map.classList.remove("dragging");
+      cloudTimer = window.setTimeout(() => map.classList.remove("no-clouds"), 1000); // back after 1s of idle
+    };
+    map.addEventListener("pointerup", endDrag);
+    map.addEventListener("pointercancel", endDrag);
+    window.addEventListener("resize", () => applyPan(pan.x, pan.y));
+
+    if (motionOk) {
+      if (matchMedia("(hover: hover)").matches) {
+        let raf = 0;
+        const set = (x: number, y: number) => {
+          map.style.setProperty("--px", x.toFixed(3));
+          map.style.setProperty("--py", y.toFixed(3));
+        };
+        map.addEventListener("pointermove", (e) => {
+          if (e.pointerType !== "mouse") return;
+          cancelAnimationFrame(raf);
+          raf = requestAnimationFrame(() => {
+            const r = map.getBoundingClientRect();
+            set(((e.clientX - r.left) / r.width - 0.5) * 2, ((e.clientY - r.top) / r.height - 0.5) * 2);
+          });
+        });
+        map.addEventListener("pointerleave", () => set(0, 0));
+      }
+    }
+  }
+</script>
+<script>
+  import { project, advance, trailSegments, dropAhead, routeLeg, type Aircraft, type Pt, type RouteAirport } from "../../lib/aircraft";
+
+  const map = document.querySelector<HTMLElement>(".map");
+  const air = map?.querySelector<HTMLElement>(".pl-air");
+  const tpl = document.getElementById("plane-tpl") as HTMLTemplateElement | null;
+
+  if (map && air && tpl) {
+    const center = { lat: Number(map.dataset.lat), lon: Number(map.dataset.lon) };
+    const motionOk = matchMedia("(prefers-reduced-motion: no-preference)").matches;
+    const POLL_MS = 15_000;
+    const TRAIL_PX = 110;   // about 3 cm on screen
+    const MAX_FIXES = 8;    // live positions remembered per plane; history from /api/trail adds up to 6x that
+    type Plane = { el: HTMLElement; fixes: Pt[]; from: Pt; to: Pt; t0: number; pos: Pt; callsign: string; geo: { lat: number; lon: number } };
+    const planes = new Map<string, Plane>();
+    let failures = 0;
+
+    // The banner is an image of 1440x400 "map pixels" covered into the layer, so one map pixel is `scale` css px.
+    const toPx = (lat: number, lon: number) => {
+      const scale = Math.max(air.clientWidth / 1440, air.clientHeight / 400);
+      const p = project(lat, lon, center);
+      return { x: p.x * scale, y: p.y * scale };
+    };
+    const nearEl = map.querySelector<HTMLElement>(".near")!;
+    const inView = (p: Pt) => Math.abs(p.x) <= nearEl.offsetWidth / 2 + 30 && Math.abs(p.y) <= nearEl.offsetHeight / 2 + 30;
+    // The label is deliberately minimal: "ORG-DST · CALLSIGN" (just the callsign when no route is known).
+    // Hover shows it; click or tap pins it so it stays and follows the plane (the only way to read it on a touch screen).
+    const routes = new Map<string, RouteAirport[] | null>();
+    let pinned: Plane | null = null;
+    let hovered: Plane | null = null;
+    const tipOf = (p: Plane) => p.el.querySelector<HTMLElement>(".tip")!;
+    const placeTip = (p: Plane) => {
+      const tip = tipOf(p), mr = map.getBoundingClientRect(), ar = p.el.getBoundingClientRect();
+      const x = ar.left - mr.left, y = ar.top - mr.top; // .ac has no size, so its box is the plane's centre
+      const w = tip.offsetWidth, h = tip.offsetHeight;
+      const centre = Math.max(8 + w / 2, Math.min(mr.width - 8 - w / 2, x)); // keep the label inside the map...
+      p.el.style.setProperty("--tx", `${(centre - x).toFixed(1)}px`);
+      p.el.classList.toggle("below", y - 18 - h < 6); // ...and flip it under the plane near the top edge
+    };
+    const sync = () => {
+      for (const p of planes.values()) {
+        const on = (p === pinned || p === hovered) && p.el.classList.contains("has-tip");
+        p.el.classList.toggle("tip-on", on);
+        p.el.classList.toggle("pinned", p === pinned);
+        if (on) placeTip(p);
+      }
+    };
+    const setLabel = (p: Plane) => {
+      const leg = routeLeg(routes.get(p.callsign) ?? [], p.geo);
+      const text = [leg, p.callsign].filter(Boolean).join(" · ");
+      tipOf(p).textContent = text;
+      p.el.classList.toggle("has-tip", text !== "");
+    };
+    const planeOf = (t: EventTarget | null) => {
+      const el = (t as Element | null)?.closest?.(".ac");
+      for (const p of planes.values()) if (p.el === el) return p;
+      return null;
+    };
+    air.addEventListener("pointerover", (e) => { if (e.pointerType === "mouse") { hovered = planeOf(e.target); sync(); } });
+    air.addEventListener("pointerout", (e) => {
+      if (e.pointerType !== "mouse" || !hovered || hovered.el.contains(e.relatedTarget as Node | null)) return;
+      hovered = null;
+      sync();
+    });
+    air.addEventListener("click", (e) => {
+      const p = planeOf(e.target);
+      if (!p) return;
+      pinned = pinned === p ? null : p;
+      sync();
+    });
+    document.addEventListener("pointerdown", (e) => { if (pinned && !planeOf(e.target)) { pinned = null; sync(); } });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && pinned) { pinned = null; sync(); } });
+    async function loadRoute(callsign: string) {
+      if (!callsign || routes.has(callsign) || !/^[a-z0-9]{2,8}$/i.test(callsign)) return;
+      routes.set(callsign, null); // mark as requested; stays null if there is no route
+      try {
+        const res = await fetch(`/api/route?callsign=${encodeURIComponent(callsign)}`);
+        if (!res.ok) return;
+        const airports = (await res.json()) as RouteAirport[];
+        if (!Array.isArray(airports)) return;
+        routes.set(callsign, airports);
+        for (const p of planes.values()) if (p.callsign === callsign) setLabel(p);
+        sync();
+      } catch {
+        /* callsign only */
+      }
+    }
+
+    // Trails are drawn on one canvas covering the close-up image, so they pan with the map.
+    const canvas = document.createElement("canvas");
+    canvas.className = "trails";
+    air.prepend(canvas);
+    const ctx = canvas.getContext("2d")!;
+    const sizeCanvas = () => {
+      const w = nearEl.offsetWidth, h = nearEl.offsetHeight, dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, (w * dpr) / 2, (h * dpr) / 2); // origin at the centre, like the planes
+    };
+    sizeCanvas();
+    window.addEventListener("resize", sizeCanvas);
+
+    const draw = () => {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
+      ctx.strokeStyle = getComputedStyle(air).getPropertyValue("--trail").trim() || "#fff";
+      ctx.lineWidth = 2;
+      ctx.lineCap = "round";
+      for (const p of planes.values()) {
+        for (const seg of trailSegments([...p.fixes, p.pos], TRAIL_PX)) {
+          ctx.globalAlpha = seg.alpha * 0.85;
+          ctx.beginPath();
+          ctx.moveTo(seg.from.x, seg.from.y);
+          ctx.lineTo(seg.to.x, seg.to.y);
+          ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    // Glide each plane along its track between feed updates, keeping the trail head on the plane.
+    let raf = 0;
+    const frame = (now: number) => {
+      for (const p of planes.values()) {
+        const u = motionOk ? Math.min(1, (now - p.t0) / POLL_MS) : 0;
+        p.pos = { x: p.from.x + (p.to.x - p.from.x) * u, y: p.from.y + (p.to.y - p.from.y) * u };
+        p.el.style.transform = `translate(${p.pos.x.toFixed(1)}px, ${p.pos.y.toFixed(1)}px)`;
+      }
+      draw();
+      if (pinned) placeTip(pinned);
+      if (hovered && hovered !== pinned) placeTip(hovered);
+      raf = motionOk && planes.size && !document.hidden ? requestAnimationFrame(frame) : 0;
+    };
+    const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+
+    // A plane we have just met has already been flying: fetch the path it really flew (last ~2 min) so its trail
+    // is there from the start instead of growing from nothing. Best effort: on any failure the trail simply grows.
+    async function loadHistory(id: string, track: number) {
+      if (!/^[0-9a-f]{6}$/i.test(id)) return;
+      try {
+        const res = await fetch(`/api/trail?hex=${id}`);
+        if (!res.ok) return;
+        const raw = (await res.json()) as { lat: number; lon: number }[];
+        const p = planes.get(id);
+        if (!p || !Array.isArray(raw)) return;
+        const past = dropAhead(raw.map((r) => toPx(r.lat, r.lon)), p.fixes[0] ?? p.pos, track); // never ahead of the live fixes
+        p.fixes = [...past, ...p.fixes].slice(-MAX_FIXES * 6);
+        if (!motionOk) frame(performance.now()); else kick();
+      } catch {
+        /* keep the growing trail */
+      }
+    }
+
+    async function refresh(): Promise<boolean> {
+      let list: Aircraft[];
+      try {
+        const res = await fetch("/api/aircraft");
+        if (!res.ok) throw new Error(String(res.status));
+        list = await res.json();
+        if (!Array.isArray(list)) throw new Error("bad payload");
+      } catch {
+        return false;
+      }
+      const seen = new Set<string>();
+      const now = performance.now();
+      for (const a of list) {
+        const fix = toPx(a.lat, a.lon); // the real reported position
+        const ahead = advance(a, POLL_MS / 1000);
+        const next = toPx(ahead.lat, ahead.lon);
+        if (!inView(fix) && !inView(next)) continue;
+        seen.add(a.id);
+        let p = planes.get(a.id);
+        if (!p) {
+          const el = (tpl!.content.firstElementChild as HTMLElement).cloneNode(true) as HTMLElement;
+          air!.append(el);
+          p = { el, fixes: [], from: fix, to: next, t0: now, pos: fix, callsign: a.callsign, geo: { lat: a.lat, lon: a.lon } };
+          planes.set(a.id, p);
+          requestAnimationFrame(() => el.classList.add("on"));
+          void loadHistory(a.id, a.track);
+          void loadRoute(a.callsign);
+        } else {
+          p.from = fix; // snap to the real reported position, so the trail is exactly the reported path
+          p.to = next;
+          p.t0 = now;
+        }
+        const last = p.fixes[p.fixes.length - 1];
+        if (!last || last.x !== fix.x || last.y !== fix.y) p.fixes.push(fix);
+        if (p.fixes.length > MAX_FIXES * 6) p.fixes.shift();
+        p.callsign = a.callsign;
+        p.geo = { lat: a.lat, lon: a.lon };
+        setLabel(p);
+        p.el.querySelector<HTMLElement>(".ac-rot")!.style.transform = `rotate(${a.track - 90}deg)`;
+      }
+      for (const [id, p] of planes) {
+        if (seen.has(id)) continue;
+        planes.delete(id);
+        if (pinned === p) pinned = null;
+        if (hovered === p) hovered = null;
+        p.el.classList.remove("on");
+        setTimeout(() => p.el.remove(), 700);
+      }
+      kick();
+      if (!motionOk) frame(now); // reduced motion: planes and trails are drawn once per update, not animated
+      return true;
+    }
+
+    let timer = 0;
+    const loop = async () => {
+      if (!document.hidden) {
+        failures = (await refresh()) ? 0 : failures + 1;
+        if (failures >= 3) return; // feed is down: stop quietly, the map still works
+      }
+      if (motionOk) timer = window.setTimeout(loop, POLL_MS);
+    };
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && motionOk && failures < 3) { clearTimeout(timer); loop(); }
+    });
+    setTimeout(loop, 1500);
+  }
+</script>
+<style>
+  .map {
+    position: relative; height: 200px; border-radius: 14px 14px 0 0; border: 1px solid var(--border); border-bottom: 0;
+    overflow: hidden; background: var(--card);
+    -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent);
+    mask-image: linear-gradient(to bottom, #000 62%, transparent);
+    cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none;
+  }
+  .map.dragging { cursor: grabbing; }
+  /* loading: nothing of the map is shown (the zoom has not started); a quiet shimmer and a label say it is on its way */
+  .map.loading { cursor: progress; }
+  .map.loading .pl, .map.loading .pin { visibility: hidden; }
+  .map.loading::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--fg) 7%, transparent) 50%, transparent 70%) 100% 0 / 250% 100%;
+    animation: shimmer 1.6s linear infinite;
+  }
+  @keyframes shimmer { to { background-position: -100% 0; } }
+  @media (prefers-reduced-motion: reduce) { .map.loading::before { animation: none; } } /* the global rule reaches elements, not ::before */
+  .map-loading { display: none; }
+  .map.loading .map-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.08em; color: var(--muted); pointer-events: none; }
+  .ld { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: ld-pulse 1.2s ease-in-out infinite; }
+  @keyframes ld-pulse { 50% { opacity: 0.3; transform: scale(0.7); } }
+  /* parallax wrappers: slightly oversized so shifting never exposes an edge */
+  .pl { position: absolute; inset: -14px; transition: transform 0.35s ease-out; pointer-events: none; container-type: size; --k: max(calc(100cqw / 1440), calc(100cqh / 400)); }
+  /* drag offset (set by the script); individual `translate` so it never fights the parallax/animation transforms */
+  .pl-map, .pl-air, .pin { translate: var(--dx, 0px) var(--dy, 0px); }
+  .pl-map { transform: translate3d(calc(var(--px, 0) * -6px), calc(var(--py, 0) * -4px), 0); }
+  .pl-sky { transform: translate3d(calc(var(--px, 0) * -14px), calc(var(--py, 0) * -9px), 0); }
+  .pl-air { transform: translate3d(calc(var(--px, 0) * -10px), calc(var(--py, 0) * -6px), 0); }
+
+  /* every layer is the same px-per-image-pixel (--k) so the three zoom levels stay aligned; near is bigger so it can be dragged */
+  .layer { position: absolute; left: 50%; top: 50%; translate: -50% -50%; background-size: 100% 100%; background-repeat: no-repeat; will-change: transform, opacity; }
+  .india, .far { width: calc(1440 * var(--k)); height: calc(400 * var(--k)); }
+  .near { width: calc(2000 * var(--k)); height: calc(700 * var(--k)); }
+  .india { background-image: url("/map/india-dark.webp"); transform: scale(24); opacity: 0; }
+  .far { background-image: url("/map/kolkata-far-dark.webp"); transform: scale(8); opacity: 0; }
+  .near { background-image: url("/map/kolkata-dark.webp"); }
+  :global(:root[data-theme="light"]) .india { background-image: url("/map/india-light.webp"); }
+  :global(:root[data-theme="light"]) .far { background-image: url("/map/kolkata-far-light.webp"); }
+  :global(:root[data-theme="light"]) .near { background-image: url("/map/kolkata-light.webp"); }
+
+  /* One animated number drives the whole zoom: the map zoom level --zc goes 4 (all of India) -> 11 (Kolkata)
+     on a smooth cubic-bezier. Each layer is scaled by 2^(zoom - its own zoom), so they stay aligned exactly. */
+  @property --zc { syntax: "<number>"; inherits: true; initial-value: 11; }
+  @keyframes zoom { from { --zc: 4; } }
+  @supports (transform: scale(pow(2, 1))) {
+    .map:not(.loading) { animation: zoom 4s cubic-bezier(0.4, 0, 0.2, 1) backwards; }
+    .india { transform: scale(min(pow(2, calc(var(--zc) - 4)), 24)); opacity: calc(1 - clamp(0, (var(--zc) - 8) / 0.8, 1)); }
+    .far { transform: scale(pow(2, calc(var(--zc) - 8))); opacity: calc(clamp(0, (var(--zc) - 5) / 1.6, 1) * (1 - clamp(0, (var(--zc) - 10.6) / 0.4, 1))); }
+    .near { transform: scale(pow(2, calc(var(--zc) - 11))); opacity: clamp(0, calc((var(--zc) - 8.6) / 1.4), 1); }
+  }
+
+  .pin {
+    position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px;
+    border-radius: 50%; background: var(--accent); border: 2px solid var(--bg);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent);
+  }
+  .map:not(.loading) .pin { animation: pin-in 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) 3.7s backwards, pulse 2.4s ease-out 4.3s infinite; }
+  @keyframes pin-in { from { transform: scale(0); } }
+  @keyframes pulse { to { box-shadow: 0 0 0 16px transparent; } }
+
+  .map:not(.loading) .pl-sky { animation: fade-in 1.4s ease 4s backwards; }
+  .pl-sky { transition: transform 0.35s ease-out, opacity 0.5s ease; }
+  .map.no-clouds .pl-sky { opacity: 0; transition: transform 0.35s ease-out, opacity 0.25s ease; }  /* clouds and planes wait for the 4s zoom to finish */
+  .map:not(.loading) .pl-air { animation: fade-in 1s ease 4.6s backwards; }
+  .pl-air { pointer-events: none; }
+  @keyframes fade-in { from { opacity: 0; } }
+  .cloud {
+    position: absolute; left: var(--x); top: var(--y); width: var(--w); aspect-ratio: 200 / 64;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 64'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='52' cy='40' r='20'/%3E%3Ccircle cx='86' cy='30' r='26'/%3E%3Ccircle cx='126' cy='33' r='23'/%3E%3Ccircle cx='156' cy='42' r='17'/%3E%3Crect x='40' y='38' width='132' height='20' rx='10'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    opacity: var(--o); filter: blur(3px) drop-shadow(0 16px 6px rgba(0, 0, 0, 0.3));
+    animation: drift var(--d) linear var(--delay) infinite; will-change: transform;
+  }
+  :global(:root[data-theme="light"]) .cloud { opacity: min(0.92, calc(var(--o) * 1.7)); filter: blur(2.5px) drop-shadow(0 9px 4px rgba(25, 40, 70, 0.3)); }
+  :global(:root[data-theme="dark"]) .cloud { opacity: calc(var(--o) * 0.45); filter: blur(3px) brightness(0.85) drop-shadow(0 16px 6px rgba(0, 0, 0, 0.5)); }
+  @keyframes drift {
+    from { transform: translateX(calc(-1 * var(--x) - 360px)); }
+    to { transform: translateX(calc(760px - var(--x))); }
+  }
+
+  /* Live aircraft (ADS-B via /api/aircraft). Elements are cloned from the template at runtime. */
+  .pl-air { --trail: #ffffff; }
+  :global(:root[data-theme="light"]) .pl-air { --trail: #3a4a68; }
+  .ac { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; pointer-events: auto; will-change: transform; transition: opacity 0.6s ease; }
+  .ac.on { opacity: 1; }
+  .ac { cursor: pointer; }
+  /* an invisible 36px target around the 16px icon, so a fingertip can hit it */
+  .ac::before { content: ""; position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; border-radius: 50%; }
+  .pl-air:has(.ac.tip-on) { z-index: 5; } /* a visible label goes above the chip */
+  .tip {
+    --tipbg: color-mix(in srgb, var(--bg) 88%, transparent);
+    position: absolute; left: 0; bottom: 18px; transform: translateX(calc(-50% + var(--tx, 0px)));
+    white-space: nowrap; font-family: var(--mono); font-size: 0.72rem; line-height: 1; color: var(--fg);
+    padding: 5px 8px; border-radius: 8px; background: var(--tipbg); border: 1px solid var(--border); backdrop-filter: blur(4px);
+    opacity: 0; pointer-events: none; transition: opacity 0.15s ease, border-color 0.15s ease;
+  }
+  .tip::after { /* the little pointer, kept over the plane even when the label is nudged to stay inside the map */
+    content: ""; position: absolute; left: calc(50% - var(--tx, 0px)); bottom: -4px; width: 6px; height: 6px; margin-left: -3px;
+    background: var(--tipbg); border: solid var(--border); border-width: 0 1px 1px 0; transform: rotate(45deg);
+  }
+  .ac.below .tip { bottom: auto; top: 18px; }
+  .ac.below .tip::after { bottom: auto; top: -4px; transform: rotate(225deg); }
+  .ac.tip-on .tip { opacity: 1; }
+  .ac.pinned .tip, .ac.pinned .tip::after { border-color: var(--accent); } /* pinned: stays until you tap elsewhere */
+  .ac-rot { position: absolute; left: 0; top: 0; }
+  .ac-rot :global(.plane) { position: absolute; left: -8px; top: -8px; color: #fff; fill: #fff; stroke: none; transform: rotate(45deg); filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.6)); }
+  :global(:root[data-theme="light"]) .ac-rot :global(.plane) { filter: drop-shadow(0 0 2px rgba(20, 30, 55, 0.9)) drop-shadow(0 0 4px rgba(20, 30, 55, 0.5)); }
+  /* the canvas is created at runtime, so it has no scoped-style attribute: it needs :global */
+  .pl-air :global(.trails) { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+
+  .chip {
+    position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; align-items: center;
+    font-family: var(--mono); font-size: 0.78rem; padding: 4px 10px; border-radius: 8px;
+    background: color-mix(in srgb, var(--bg) 82%, transparent); border: 1px solid var(--border);
+    backdrop-filter: blur(4px);
+  }
+  .chip :global(.clock:not([hidden]))::before { content: "·"; margin-right: 6px; }
+  .wx { display: inline-flex; align-items: center; gap: 5px; }
+  .wx:not([hidden])::before { content: "·"; margin-right: 1px; }
+  .wx-btn { display: inline-flex; background: none; border: 0; padding: 1px; margin: 0; color: inherit; line-height: 1; cursor: pointer; border-radius: 6px; transition: transform 0.2s ease; }
+  .wx-btn:hover { transform: scale(1.15); }
+  .wx-btn[data-preview] { outline: 1px dashed var(--accent); outline-offset: 3px; } /* a preview, not the real sky */
+  .wx-ic { display: inline-flex; }
+  .wx-ic[hidden] { display: none; }
+  .chip { white-space: nowrap; }
+  @media (max-width: 380px) { /* the very narrowest phones: a touch smaller so "Kolkata, India · time · weather" stays on one line */
+    .chip { font-size: 0.7rem; gap: 4px; padding: 4px 8px; right: 8px; }
+  }
+  @media (max-width: 520px) {
+    .map { height: 160px; }
+    .cloud:nth-child(n + 4) { display: none; }
+    .chip :global(.clock-zone) { display: none; } /* "GMT+5:30" is the first thing to go on a small screen */
+  }
+</style>

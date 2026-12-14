@@ -1,0 +1,52 @@
+---
+---
+<div id="github-slot" class="card gh" hidden>
+  <p class="heading muted">GitHub activity · last 26 weeks</p>
+  <div class="grid" id="gh-grid"></div>
+</div>
+<script>
+  const root = document.getElementById("github-slot");
+  const grid = document.getElementById("gh-grid");
+
+  const level = (n: number, max: number) => (n === 0 ? 0 : Math.min(4, Math.ceil((n / Math.max(max, 1)) * 4)));
+
+  const run = async () => {
+    if (!root || !grid) return;
+    try {
+      const res = await fetch("/api/github");
+      if (!res.ok) throw new Error(String(res.status));
+      const days: { date: string; count: number }[] = await res.json();
+      if (!Array.isArray(days) || days.length === 0) throw new Error("empty");
+      const max = Math.max(...days.map((d) => d.count));
+      const total = days.reduce((a, d) => a + d.count, 0);
+      for (const d of days) {
+        const cell = document.createElement("span");
+        cell.className = "cell";
+        cell.dataset.level = String(level(d.count, max));
+        cell.title = `${d.count} contributions on ${d.date}`;
+        grid.append(cell);
+      }
+      grid.setAttribute("role", "img");
+      grid.setAttribute("aria-label", `${total} contributions in the last ${days.length} days`);
+      root.hidden = false;
+      root.tabIndex = 0;
+      root.setAttribute("role", "group");
+      root.setAttribute("aria-label", "GitHub activity, scrollable");
+      root.scrollLeft = root.scrollWidth; // show the newest weeks first
+    } catch {
+      root.remove();
+    }
+  };
+  if ("requestIdleCallback" in window) (window as any).requestIdleCallback(run);
+  else setTimeout(run, 200);
+</script>
+<style>
+  .gh { margin-bottom: 12px; overflow-x: auto; }
+  .heading { margin: 0 0 10px; font-family: var(--mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; }
+  .grid { display: grid; grid-template-rows: repeat(7, 10px); grid-auto-flow: column; grid-auto-columns: 10px; gap: 3px; }
+  .grid :global(.cell) { border-radius: 2px; background: var(--border); }
+  .grid :global(.cell[data-level="1"]) { background: color-mix(in srgb, var(--accent) 30%, var(--border)); }
+  .grid :global(.cell[data-level="2"]) { background: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+  .grid :global(.cell[data-level="3"]) { background: color-mix(in srgb, var(--accent) 80%, var(--border)); }
+  .grid :global(.cell[data-level="4"]) { background: var(--accent); }
+</style>

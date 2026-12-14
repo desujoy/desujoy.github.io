@@ -1,0 +1,21 @@
+---
+import Icon from "./Icon.astro";
+---
+<button class="toggle" type="button" id="theme-toggle" aria-label="Toggle theme">
+  <span class="to-light"><Icon name="lucide:sun" size={16} /></span>
+  <span class="to-dark"><Icon name="lucide:moon" size={16} /></span>
+</button>
+<script>
+  const btn = document.getElementById("theme-toggle");
+  btn?.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("theme", next); } catch {}
+  });
+</script>
+<style>
+  .toggle { display: inline-flex; align-items: center; justify-content: center; line-height: 0; }
+  .to-dark { display: none; }
+  :global(:root[data-theme="light"]) .to-light { display: none; }
+  :global(:root[data-theme="light"]) .to-dark { display: inline; }
+</style>

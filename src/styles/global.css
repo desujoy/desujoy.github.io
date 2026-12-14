@@ -1,0 +1,62 @@
+:root {
+  --bg: #0b0b0c;
+  --fg: #ededed;
+  --muted: #9a9aa2;
+  --border: #26262b;
+  --card: #111114;
+  --accent: #7cc7ff;
+  --ok: #3ddc84;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans JP", sans-serif;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #fafafa;
+  --fg: #141416;
+  --muted: #5d5d66;
+  --border: #e2e2e6;
+  --card: #ffffff;
+  --accent: #0b64c0;
+  --ok: #17803d;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--sans);
+  line-height: 1.6;
+}
+a { color: inherit; text-decoration-color: var(--border); text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--accent); color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.wrap { max-width: 720px; margin: 0 auto; padding: 0 20px; }
+.skip { position: absolute; left: -999px; top: 0; background: var(--card); padding: 8px 12px; z-index: 10; }
+.skip:focus { left: 8px; top: 8px; }
+header.site { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 24px 0; flex-wrap: wrap; }
+header.site .brand { font-family: var(--mono); font-weight: 700; letter-spacing: 0.08em; text-decoration: none; }
+header.site .right { display: flex; gap: 14px; align-items: center; }
+header.site nav { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 0.95rem; }
+header.site nav a { color: var(--muted); text-decoration: none; }
+header.site nav a:hover, header.site nav a[aria-current="page"] { color: var(--fg); }
+.toggle { background: none; border: 1px solid var(--border); color: var(--fg); border-radius: 8px; padding: 4px 8px; cursor: pointer; font: inherit; font-size: 0.9rem; }
+/* phones: the brand and the theme toggle share the first row, and the five links get a row of their own, spread evenly and never wrapping */
+@media (max-width: 600px) {
+  header.site { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "brand toggle" "nav nav"; gap: 6px 12px; padding: 18px 0 14px; }
+  header.site .right { display: contents; }
+  header.site .brand { grid-area: brand; }
+  header.site .toggle { grid-area: toggle; }
+  header.site nav { grid-area: nav; flex-wrap: nowrap; justify-content: space-between; gap: 0; font-size: 0.9rem; }
+  header.site nav a { padding: 8px 0; } /* a comfortable tap height for the row */
+}
+@media (max-width: 380px) { header.site nav { font-size: 0.82rem; } }
+@media (max-width: 340px) { header.site nav { font-size: 0.74rem; } }
+main { padding-bottom: 48px; }
+h1 { font-size: 1.9rem; line-height: 1.25; margin: 0 0 12px; }
+h2.label { font-family: var(--mono); font-size: 0.8rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin: 40px 0 14px; }
+.muted { color: var(--muted); }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
+footer.site { border-top: 1px solid var(--border); padding: 24px 0 40px; color: var(--muted); font-size: 0.9rem; display: flex; gap: 18px; flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }

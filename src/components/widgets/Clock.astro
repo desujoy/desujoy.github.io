@@ -1,0 +1,33 @@
+---
+import { profile } from "../../data/profile";
+---
+<span id="clock-slot" class="clock" data-tz={profile.location.timeZone} hidden></span>
+<script>
+  import { formatTimeParts, msToNextMinute } from "../../lib/clock";
+  const el = document.getElementById("clock-slot");
+  if (el) {
+    const tz = el.dataset.tz ?? "UTC";
+    // time and zone are separate spans so a narrow layout can drop the zone ("GMT+5:30") and keep the time
+    const timeEl = document.createElement("span");
+    const zoneEl = document.createElement("span");
+    zoneEl.className = "clock-zone";
+    el.replaceChildren(timeEl, " ", zoneEl);
+    let timer = 0;
+    const tick = () => {
+      const now = new Date();
+      const { time, zone } = formatTimeParts(now, tz);
+      if (timeEl.textContent !== time) timeEl.textContent = time;
+      if (zoneEl.textContent !== zone) zoneEl.textContent = zone;
+      // flip exactly on the minute; a hidden tab stops ticking and catches up the moment it is visible again
+      timer = document.hidden ? 0 : window.setTimeout(tick, msToNextMinute(now));
+    };
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && !timer) tick();
+    });
+    tick();
+    el.hidden = false;
+  }
+</script>
+<style>
+  .clock { font-family: var(--mono); font-variant-numeric: tabular-nums; } /* digits keep one width, so the chip does not shift when the minute changes */
+</style>
