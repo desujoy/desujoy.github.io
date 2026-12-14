@@ -3,6 +3,7 @@ import Base from "../layouts/Base.astro";
 import Section from "../components/Section.astro";
 import StackTiles from "../components/StackTiles.astro";
 import Clock from "../components/widgets/Clock.astro";
+import NowPlaying from "../components/widgets/NowPlaying.astro";
 import { profile } from "../data/profile";
 import { experience } from "../data/experience";
 import { projects } from "../data/projects";
@@ -47,7 +48,7 @@ const featured = projects.find((p) => p.featured)!;
   </Section>
 
   <Section title="Live">
-    <div id="music-slot" class="slot"></div>
+    <NowPlaying />
     <div id="github-slot" class="slot"></div>
   </Section>
 </Base>
