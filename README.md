@@ -27,6 +27,7 @@ scripts/build-public-resume.sh   # reads ~/code/resume/SujoyDe_Resume.tex
 
 ## Live widgets
 
+- **Map banner:** self-hosted images in `public/map/` (OpenStreetMap tiles, built once with `python3 scripts/build-map.py [near|far|india|all]`, needs Pillow). On load it zooms from all of India (zoom 4) through Bengal (zoom 8) to Kolkata (zoom 11) on a cubic-bezier curve, then clouds drift and a plane occasionally flies a curved path over it. Click the map to replay; the mouse adds a small parallax. All motion is CSS and is off under `prefers-reduced-motion`.
 - **Clock:** `Intl.DateTimeFormat` in `Asia/Kolkata`, updates every 30 s.
 - **Music:** the browser calls the public [ListenBrainz](https://listenbrainz.org) API for user `sujoyde` (now playing, last played, top tracks once ListenBrainz computes stats). No key needed. On any failure the card falls back to a link.
 - **GitHub activity:** `functions/api/github.ts` is a Cloudflare Pages Function that queries the GitHub GraphQL API and caches for an hour. It needs a token:

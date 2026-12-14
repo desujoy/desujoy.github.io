@@ -1,32 +1,135 @@
 ---
 import Clock from "./Clock.astro";
+import Icon from "../Icon.astro";
 import { profile } from "../../data/profile";
 ---
-<div class="map" role="img" aria-label={`Map of ${profile.location.label}`}>
+<div class="map" role="img" aria-label={`Map of ${profile.location.label}`} title="Click to replay the zoom">
+  <div class="pl pl-map"><div class="layer india"></div><div class="layer far"></div><div class="layer near"></div></div>
+  <div class="pl pl-sky" aria-hidden="true">
+    <span class="cloud" style="--x:60px;--y:8%;--w:260px;--d:95s;--delay:-30s;--o:0.55"></span>
+    <span class="cloud" style="--x:380px;--y:34%;--w:190px;--d:70s;--delay:-12s;--o:0.45"></span>
+    <span class="cloud" style="--x:200px;--y:58%;--w:320px;--d:120s;--delay:-70s;--o:0.5"></span>
+    <span class="cloud" style="--x:560px;--y:70%;--w:170px;--d:80s;--delay:-48s;--o:0.4"></span>
+    <span class="cloud" style="--x:-40px;--y:20%;--w:230px;--d:105s;--delay:-85s;--o:0.5"></span>
+  </div>
+  <div class="pl pl-air" aria-hidden="true">
+    <svg class="trails" width="748" height="228" viewBox="0 0 748 228"><path class="trail" style="--d:26s;--delay:-3s" d="M -40 150 C 200 30, 430 215, 790 55" pathLength="1" /><path class="trail" style="--d:37s;--delay:-24s" d="M 790 190 C 560 40, 300 215, -40 70" pathLength="1" /></svg>
+    <div class="plane-wrap" style="--d:26s;--delay:-3s;offset-path:path('M -40 150 C 200 30, 430 215, 790 55')"><Icon name="lucide:plane" size={15} class="plane" /></div><div class="plane-wrap" style="--d:37s;--delay:-24s;offset-path:path('M 790 190 C 560 40, 300 215, -40 70')"><Icon name="lucide:plane" size={13} class="plane" /></div>
+  </div>
   <span class="pin" aria-hidden="true"></span>
   <span class="chip"><span>{profile.location.label}</span><Clock /></span>
   <a class="credit" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
 </div>
+<script>
+  const map = document.querySelector<HTMLElement>(".map");
+  if (map) {
+    const motionOk = matchMedia("(prefers-reduced-motion: no-preference)").matches;
+    if (motionOk) {
+      map.addEventListener("click", (e) => {
+        if ((e.target as HTMLElement).closest("a")) return;
+        map.classList.add("restart");
+        void map.offsetWidth; // force reflow so the animations start over
+        map.classList.remove("restart");
+      });
+      if (matchMedia("(hover: hover)").matches) {
+        let raf = 0;
+        const set = (x: number, y: number) => {
+          map.style.setProperty("--px", x.toFixed(3));
+          map.style.setProperty("--py", y.toFixed(3));
+        };
+        map.addEventListener("pointermove", (e) => {
+          if (e.pointerType !== "mouse") return;
+          cancelAnimationFrame(raf);
+          raf = requestAnimationFrame(() => {
+            const r = map.getBoundingClientRect();
+            set(((e.clientX - r.left) / r.width - 0.5) * 2, ((e.clientY - r.top) / r.height - 0.5) * 2);
+          });
+        });
+        map.addEventListener("pointerleave", () => set(0, 0));
+      }
+    }
+  }
+</script>
 <style>
   .map {
-    position: relative;
-    height: 200px;
-    border-radius: 14px 14px 0 0;
-    border: 1px solid var(--border);
-    border-bottom: 0;
-    overflow: hidden;
-    background: var(--card) url("/map/kolkata-dark.webp") center / cover no-repeat;
+    position: relative; height: 200px; border-radius: 14px 14px 0 0; border: 1px solid var(--border); border-bottom: 0;
+    overflow: hidden; background: var(--card);
     -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent);
     mask-image: linear-gradient(to bottom, #000 62%, transparent);
+    cursor: zoom-in;
   }
-  :global(:root[data-theme="light"]) .map { background-image: url("/map/kolkata-light.webp"); }
+  /* parallax wrappers: slightly oversized so shifting never exposes an edge */
+  .pl { position: absolute; inset: -14px; transition: transform 0.35s ease-out; pointer-events: none; }
+  .pl-map { transform: translate3d(calc(var(--px, 0) * -6px), calc(var(--py, 0) * -4px), 0); }
+  .pl-sky { transform: translate3d(calc(var(--px, 0) * -14px), calc(var(--py, 0) * -9px), 0); }
+  .pl-air { transform: translate3d(calc(var(--px, 0) * -10px), calc(var(--py, 0) * -6px), 0); }
+
+  .layer { position: absolute; inset: 0; background-position: center; background-size: cover; background-repeat: no-repeat; will-change: transform, opacity; }
+  .india { background-image: url("/map/india-dark.webp"); transform: scale(24); opacity: 0; }
+  .far { background-image: url("/map/kolkata-far-dark.webp"); transform: scale(8); opacity: 0; }
+  .near { background-image: url("/map/kolkata-dark.webp"); }
+  :global(:root[data-theme="light"]) .india { background-image: url("/map/india-light.webp"); }
+  :global(:root[data-theme="light"]) .far { background-image: url("/map/kolkata-far-light.webp"); }
+  :global(:root[data-theme="light"]) .near { background-image: url("/map/kolkata-light.webp"); }
+
+  /* One animated number drives the whole zoom: the map zoom level --zc goes 4 (all of India) -> 11 (Kolkata)
+     on a smooth cubic-bezier. Each layer is scaled by 2^(zoom - its own zoom), so they stay aligned exactly. */
+  @property --zc { syntax: "<number>"; inherits: true; initial-value: 11; }
+  @keyframes zoom { from { --zc: 4; } }
+  @supports (transform: scale(pow(2, 1))) {
+    .map { animation: zoom 4s cubic-bezier(0.4, 0, 0.2, 1) backwards; }
+    .india { transform: scale(min(pow(2, calc(var(--zc) - 4)), 24)); opacity: calc(1 - clamp(0, (var(--zc) - 8) / 0.8, 1)); }
+    .far { transform: scale(pow(2, calc(var(--zc) - 8))); opacity: calc(clamp(0, (var(--zc) - 5) / 1.6, 1) * (1 - clamp(0, (var(--zc) - 10.6) / 0.4, 1))); }
+    .near { transform: scale(pow(2, calc(var(--zc) - 11))); opacity: clamp(0, calc((var(--zc) - 8.6) / 1.4), 1); }
+  }
+
   .pin {
     position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px;
     border-radius: 50%; background: var(--accent); border: 2px solid var(--bg);
     box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent);
-    animation: pulse 2.4s ease-out infinite;
+    animation: pin-in 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) 3.7s backwards, pulse 2.4s ease-out 4.3s infinite;
   }
+  @keyframes pin-in { from { transform: scale(0); } }
   @keyframes pulse { to { box-shadow: 0 0 0 16px transparent; } }
+
+  .pl-sky { animation: fade-in 1.4s ease 2.4s backwards; }
+  @keyframes fade-in { from { opacity: 0; } }
+  .cloud {
+    position: absolute; left: var(--x); top: var(--y); width: var(--w); aspect-ratio: 200 / 64;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 64'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='52' cy='40' r='20'/%3E%3Ccircle cx='86' cy='30' r='26'/%3E%3Ccircle cx='126' cy='33' r='23'/%3E%3Ccircle cx='156' cy='42' r='17'/%3E%3Crect x='40' y='38' width='132' height='20' rx='10'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    opacity: var(--o); filter: blur(3px) drop-shadow(0 16px 6px rgba(0, 0, 0, 0.3));
+    animation: drift var(--d) linear var(--delay) infinite; will-change: transform;
+  }
+  :global(:root[data-theme="light"]) .cloud { opacity: min(0.92, calc(var(--o) * 1.7)); filter: blur(2.5px) drop-shadow(0 9px 4px rgba(25, 40, 70, 0.3)); }
+  :global(:root[data-theme="light"]) .trail { stroke: #3d4b66; }
+  :global(:root[data-theme="light"]) .plane-wrap :global(.plane) { color: #fff; fill: #fff; filter: drop-shadow(0 0 2px rgba(20, 30, 55, 0.9)) drop-shadow(0 0 4px rgba(20, 30, 55, 0.5)); }
+  :global(:root[data-theme="dark"]) .cloud { opacity: calc(var(--o) * 0.45); filter: blur(3px) brightness(0.85) drop-shadow(0 16px 6px rgba(0, 0, 0, 0.5)); }
+  @keyframes drift {
+    from { transform: translateX(calc(-1 * var(--x) - 360px)); }
+    to { transform: translateX(calc(760px - var(--x))); }
+  }
+
+  /* Planes follow real cubic-bezier paths (offset-path) and bank with the curve; the contrail is a dash
+     of the same path animated in lock-step, so it curves too. */
+  .trails { position: absolute; left: 0; top: 0; overflow: visible; }
+  .trail { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 0.2 3; stroke-dashoffset: 0.2; opacity: 0; animation: trail var(--d) linear var(--delay) infinite; }
+  .plane-wrap { position: absolute; left: 0; top: 0; offset-rotate: auto; offset-distance: 0%; opacity: 0; line-height: 0; animation: fly var(--d) linear var(--delay) infinite; will-change: offset-distance, opacity; }
+  .plane-wrap :global(.plane) { color: #fff; fill: #fff; stroke: none; transform: rotate(45deg); filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.55)); }
+  @keyframes fly {
+    0% { offset-distance: 0%; opacity: 0; }
+    3% { opacity: 1; }
+    37% { opacity: 1; }
+    40% { offset-distance: 100%; opacity: 0; }
+    100% { offset-distance: 100%; opacity: 0; }
+  }
+  @keyframes trail {
+    0% { stroke-dashoffset: 0.2; opacity: 0; }
+    3% { opacity: 0.6; }
+    37% { opacity: 0.6; }
+    40% { stroke-dashoffset: -1; opacity: 0; }
+    100% { stroke-dashoffset: -1; opacity: 0; }
+  }
+
   .chip {
     position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; align-items: center;
     font-family: var(--mono); font-size: 0.78rem; padding: 4px 10px; border-radius: 8px;
@@ -38,8 +141,11 @@ import { profile } from "../../data/profile";
     position: absolute; left: 8px; top: 8px; font-size: 0.65rem; color: var(--muted);
     background: color-mix(in srgb, var(--bg) 70%, transparent); padding: 1px 6px; border-radius: 6px; text-decoration: none;
   }
+  /* replay: drop every animation for one frame, then restore */
+  .map.restart, .map.restart .pin, .map.restart .pl-sky { animation: none; }
   @media (max-width: 520px) {
     .map { height: 160px; }
+    .cloud:nth-child(n + 4) { display: none; }
     .chip:has(.clock:not([hidden])) > span:first-child { display: none; }
     .chip :global(.clock:not([hidden]))::before { content: none; }
   }
