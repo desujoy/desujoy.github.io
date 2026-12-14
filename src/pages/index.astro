@@ -84,12 +84,15 @@ const featured = projects.find((p) => p.featured)!;
   .intro h1 mark:nth-of-type(2) { --hl-at: 4.95s; --hl-dur: 0.8s; }
   .intro h1 mark:nth-of-type(3) { --hl-at: 5.95s; --hl-dur: 0.65s; }
   @keyframes hl-sweep { from { --hl: 0%; } }
+  /* until the map has loaded and started zooming, the words wait un-highlighted and the dot stays still */
+  :global(html.map-wait) .intro h1 mark { animation: none; --hl: 0%; }
   @media (forced-colors: active) { .intro h1 mark { color: MarkText; background: Mark; animation: none; } }
   @media print { .intro h1 mark { color: inherit; background: none; animation: none; } }
   .status { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0; font-size: 0.95rem; }
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); display: inline-block; }
   /* after the last highlight: three soft pulses, "I am available" */
   .dot { animation: avail 1.3s ease-out 6.9s 3 backwards; }
+  :global(html.map-wait) .dot { animation: none; }
   @keyframes avail {
     0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 70%, transparent); }
     60% { transform: scale(1.3); }
