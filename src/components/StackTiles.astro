@@ -1,23 +1,50 @@
 ---
 import Icon from "./Icon.astro";
-import { iconNameForLabel } from "../lib/icons";
+import { iconNameForLabel, brandColor } from "../lib/icons";
+import { readableOn } from "../lib/color";
 const tiles = ["Python", "TypeScript", "Go", "Rust", "AWS", "Kubernetes", "Docker", "Terraform", "Kafka", "Airflow", "PostgreSQL", "Redis"];
+// tile backgrounds (--card in global.css); each brand colour is adjusted per theme so it is always at least 3:1 against its tile
+const CARD = { dark: "111114", light: "ffffff" };
 ---
 <ul class="tiles" aria-label="Core stack">
   {tiles.map((t) => {
     const name = iconNameForLabel(t);
+    const hex = name ? brandColor(name) : null;
+    const style = hex ? `--b-dark:${readableOn(hex, CARD.dark)};--b-light:${readableOn(hex, CARD.light)}` : undefined;
     return (
-      <li>
+      <li style={style} tabindex="0">
         {name && <Icon name={name} size={26} />}
         <span>{t}</span>
       </li>
     );
   })}
 </ul>
+<script>
+  // Touch has no hover: a tap lights a tile up in its brand colour (and a tap elsewhere puts it out).
+  const tiles = [...document.querySelectorAll<HTMLElement>(".tiles li")];
+  for (const li of tiles) {
+    li.addEventListener("click", () => {
+      const on = li.classList.contains("on");
+      for (const t of tiles) t.classList.remove("on");
+      if (!on) li.classList.add("on");
+    });
+  }
+  document.addEventListener("pointerdown", (e) => {
+    if (!(e.target as Element).closest(".tiles li")) for (const t of tiles) t.classList.remove("on");
+  });
+</script>
 <style>
   .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; list-style: none; padding: 0; margin: 0; }
-  .tiles li { display: flex; flex-direction: column; align-items: center; gap: 8px; border: 1px solid var(--border); background: var(--card); border-radius: 10px; padding: 14px 8px 12px; font-family: var(--mono); font-size: 0.75rem; color: var(--muted); transition: border-color 0.15s, transform 0.15s, color 0.15s; }
-  .tiles li:hover { border-color: var(--accent); color: var(--fg); transform: translateY(-2px); }
-  .tiles li:hover :global(.icon) { color: var(--accent); }
+  .tiles li {
+    --b: var(--b-dark, var(--accent));
+    display: flex; flex-direction: column; align-items: center; gap: 8px; border: 1px solid var(--border); background: var(--card); border-radius: 10px; padding: 14px 8px 12px;
+    font-family: var(--mono); font-size: 0.75rem; color: var(--muted); cursor: default; outline: none; -webkit-tap-highlight-color: transparent;
+    transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s, color 0.15s;
+  }
+  :global(:root[data-theme="light"]) .tiles li { --b: var(--b-light, var(--accent)); }
+  .tiles li :global(.icon) { transition: color 0.2s; }
+  /* the ring and the icon take the brand's own colour */
+  .tiles li:hover, .tiles li:focus-visible, .tiles li.on { border-color: var(--b); box-shadow: 0 0 0 1px var(--b), 0 6px 18px -8px var(--b); color: var(--fg); transform: translateY(-2px); }
+  .tiles li:hover :global(.icon), .tiles li:focus-visible :global(.icon), .tiles li.on :global(.icon) { color: var(--b); }
   @media (max-width: 520px) { .tiles { grid-template-columns: repeat(3, 1fr); } }
 </style>

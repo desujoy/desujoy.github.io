@@ -5,9 +5,19 @@ import * as simple from "simple-icons";
 export type IconDef = { viewBox: string; body: string; mode: "fill" | "stroke" };
 
 const brands = new Map<string, string>();
+const colors = new Map<string, string>();
 for (const value of Object.values(simple)) {
-  const icon = value as { slug?: string; path?: string };
-  if (icon && typeof icon === "object" && icon.slug && icon.path) brands.set(icon.slug, icon.path);
+  const icon = value as { slug?: string; path?: string; hex?: string };
+  if (icon && typeof icon === "object" && icon.slug && icon.path) {
+    brands.set(icon.slug, icon.path);
+    if (icon.hex) colors.set(icon.slug, icon.hex.toUpperCase());
+  }
+}
+
+/** The official brand colour (6 hex digits), or null for icons that are not brands. */
+export function brandColor(name: string): string | null {
+  if (name === "aws") return "FF9900"; // drawn as a generic cloud, but it is AWS orange
+  return colors.get(name) ?? null;
 }
 
 // Brands Simple Icons no longer ships (removed at the owners' request) are drawn here.

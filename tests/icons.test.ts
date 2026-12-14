@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getIcon, iconNameForLabel } from "../src/lib/icons";
+import { getIcon, iconNameForLabel, brandColor } from "../src/lib/icons";
 
 describe("getIcon", () => {
   it("returns a filled brand icon from simple-icons", () => {
@@ -39,5 +39,24 @@ describe("iconNameForLabel", () => {
   });
   it("returns null for labels without an icon", () => {
     expect(iconNameForLabel("Camoufox")).toBeNull();
+  });
+});
+
+describe("brandColor", () => {
+  it("gives the official brand colour as 6 hex digits", () => {
+    expect(brandColor("python")).toBe("3776AB");
+    expect(brandColor("go")).toBe("00ADD8");
+  });
+  it("gives AWS its orange even though its glyph is a generic cloud", () => {
+    expect(brandColor("aws")).toBe("FF9900");
+  });
+  it("is null for unknown or UI-only icons", () => {
+    expect(brandColor("does-not-exist")).toBeNull();
+    expect(brandColor("lucide:sun")).toBeNull();
+  });
+  it("has a colour for every stack tile", () => {
+    for (const label of ["Python", "TypeScript", "Go", "Rust", "AWS", "Kubernetes", "Docker", "Terraform", "Kafka", "Airflow", "PostgreSQL", "Redis"]) {
+      expect(brandColor(iconNameForLabel(label)!), label).toMatch(/^[0-9A-F]{6}$/);
+    }
   });
 });
