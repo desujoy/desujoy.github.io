@@ -13,8 +13,8 @@ import { profile } from "../../data/profile";
     <span class="cloud" style="--x:-40px;--y:20%;--w:230px;--d:105s;--delay:-85s;--o:0.5"></span>
   </div>
   <div class="pl pl-air" aria-hidden="true">
-    <svg class="trails" width="748" height="228" viewBox="0 0 748 228"><path class="trail" style="--d:26s;--delay:-3s" d="M -40 150 C 200 30, 430 215, 790 55" pathLength="1" /><path class="trail" style="--d:37s;--delay:-24s" d="M 790 190 C 560 40, 300 215, -40 70" pathLength="1" /></svg>
-    <div class="plane-wrap" style="--d:26s;--delay:-3s;offset-path:path('M -40 150 C 200 30, 430 215, 790 55')"><Icon name="lucide:plane" size={15} class="plane" /></div><div class="plane-wrap" style="--d:37s;--delay:-24s;offset-path:path('M 790 190 C 560 40, 300 215, -40 70')"><Icon name="lucide:plane" size={13} class="plane" /></div>
+    <svg class="trails" width="748" height="228" viewBox="0 0 748 228"><path class="trail" style="--d:26s;--delay:4.8s" d="M -40 150 C 200 30, 430 215, 790 55" pathLength="1" /><path class="trail" style="--d:37s;--delay:16s" d="M 790 190 C 560 40, 300 215, -40 70" pathLength="1" /></svg>
+    <div class="plane-wrap" style="--d:26s;--delay:4.8s;offset-path:path('M -40 150 C 200 30, 430 215, 790 55')"><Icon name="lucide:plane" size={15} class="plane" /></div><div class="plane-wrap" style="--d:37s;--delay:16s;offset-path:path('M 790 190 C 560 40, 300 215, -40 70')"><Icon name="lucide:plane" size={13} class="plane" /></div>
   </div>
   <span class="pin" aria-hidden="true"></span>
   <span class="chip"><span>{profile.location.label}</span><Clock /></span>
@@ -92,7 +92,8 @@ import { profile } from "../../data/profile";
   @keyframes pin-in { from { transform: scale(0); } }
   @keyframes pulse { to { box-shadow: 0 0 0 16px transparent; } }
 
-  .pl-sky { animation: fade-in 1.4s ease 2.4s backwards; }
+  .pl-sky { animation: fade-in 1.4s ease 4s backwards; }  /* clouds and planes wait for the 4s zoom to finish */
+  .pl-air { animation: fade-in 1s ease 4.6s backwards; }
   @keyframes fade-in { from { opacity: 0; } }
   .cloud {
     position: absolute; left: var(--x); top: var(--y); width: var(--w); aspect-ratio: 200 / 64;
@@ -142,7 +143,7 @@ import { profile } from "../../data/profile";
     background: color-mix(in srgb, var(--bg) 70%, transparent); padding: 1px 6px; border-radius: 6px; text-decoration: none;
   }
   /* replay: drop every animation for one frame, then restore */
-  .map.restart, .map.restart .pin, .map.restart .pl-sky { animation: none; }
+  .map.restart, .map.restart .pin, .map.restart .pl-sky, .map.restart .pl-air { animation: none; }
   @media (max-width: 520px) {
     .map { height: 160px; }
     .cloud:nth-child(n + 4) { display: none; }
