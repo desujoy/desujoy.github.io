@@ -5,18 +5,18 @@ import { profile } from "../src/data/profile";
 const PHRASES = ["backends", "cloud infrastructure", "cybersecurity"];
 
 describe("highlightHero", () => {
-  it("marks the three phrases and capitalises the first letter of each", () => {
+  it("marks the three phrases and capitalises the first letter of every word in them", () => {
     expect(highlightHero(profile.hero, PHRASES)).toEqual([
       { text: "I build " },
       { text: "Backends", hl: true },
       { text: " and " },
-      { text: "Cloud infrastructure", hl: true },
+      { text: "Cloud Infrastructure", hl: true },
       { text: ", with a " },
       { text: "Cybersecurity", hl: true },
       { text: " foundation." },
     ]);
   });
-  it("only changes the first letter of the marked words: the words read the same otherwise", () => {
+  it("only changes the first letters: the words read the same otherwise", () => {
     const plain = highlightHero(profile.hero, PHRASES).map((s) => s.text).join("");
     expect(plain.toLowerCase()).toBe(profile.hero.toLowerCase());
   });

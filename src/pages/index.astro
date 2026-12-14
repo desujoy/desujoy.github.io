@@ -57,13 +57,44 @@ const featured = projects.find((p) => p.featured)!;
   .intro { display: flex; gap: 16px; align-items: flex-start; margin: -38px 0 8px; position: relative; }
   .intro img { border-radius: 50%; object-fit: cover; border: 3px solid var(--bg); flex: none; box-shadow: 0 0 0 1px var(--border); }
   .intro > div { padding-top: 42px; }
-  .intro h1 { font-size: 1.5rem; line-height: 1.6; margin-bottom: 8px; } /* roomy enough that highlights on neighbouring lines do not touch */
-  /* the key words sit on the same blue as the map's dot: black ink on the light blue (dark theme), white ink on the deep blue (light theme) */
-  .intro h1 mark { --hl-ink: #000; background: var(--accent); color: var(--hl-ink); padding: 0 0.28em; margin: 0 -0.04em; border-radius: 0.3em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .intro h1 { font-size: 1.5rem; margin-bottom: 8px; }
+  /*
+    The key words look like selected text: the same glyphs in the same places, only the background and the text colour change
+    (the map dot's blue behind black ink on the dark theme, white ink on the light one). Once the map has finished zooming (4 s) they
+    sweep on one after another, left to right like a selection being dragged: Backends, Cloud Infrastructure, Cybersecurity,
+    then the "Open to work" dot pulses. The ink and the blue are painted from the same --hl position, so the text stays readable
+    through the whole sweep. The finished look is the base style, so reduced motion (animations off) simply shows it.
+  */
+  @property --hl { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
+  .intro h1 mark { --hl-ink: #000; background: var(--accent); color: var(--hl-ink); }
   :global(:root[data-theme="light"]) .intro h1 mark { --hl-ink: #fff; }
-  @media print { .intro h1 mark { background: none; color: inherit; padding: 0; margin: 0; } }
+  @supports (background-clip: text) or (-webkit-background-clip: text) {
+    .intro h1 mark {
+      color: transparent;
+      background-color: transparent;
+      background-image:
+        linear-gradient(90deg, var(--hl-ink) var(--hl), var(--fg) var(--hl)),
+        linear-gradient(90deg, var(--accent) var(--hl), transparent var(--hl));
+      -webkit-background-clip: text, border-box;
+      background-clip: text, border-box;
+      animation: hl-sweep var(--hl-dur) cubic-bezier(0.4, 0, 0.2, 1) var(--hl-at) backwards;
+    }
+  }
+  .intro h1 mark:nth-of-type(1) { --hl-at: 4.2s; --hl-dur: 0.55s; }
+  .intro h1 mark:nth-of-type(2) { --hl-at: 4.95s; --hl-dur: 0.8s; }
+  .intro h1 mark:nth-of-type(3) { --hl-at: 5.95s; --hl-dur: 0.65s; }
+  @keyframes hl-sweep { from { --hl: 0%; } }
+  @media (forced-colors: active) { .intro h1 mark { color: MarkText; background: Mark; animation: none; } }
+  @media print { .intro h1 mark { color: inherit; background: none; animation: none; } }
   .status { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0; font-size: 0.95rem; }
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); display: inline-block; }
+  /* after the last highlight: three soft pulses, "I am available" */
+  .dot { animation: avail 1.3s ease-out 6.9s 3 backwards; }
+  @keyframes avail {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 70%, transparent); }
+    60% { transform: scale(1.3); }
+    100% { box-shadow: 0 0 0 12px transparent; transform: scale(1); }
+  }
   .block { display: block; text-decoration: none; }
   .block:hover { border-color: var(--accent); color: inherit; }
   .small { font-size: 0.92rem; margin: 6px 0 0; }
