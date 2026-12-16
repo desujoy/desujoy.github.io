@@ -38,16 +38,19 @@ a:hover { text-decoration-color: var(--accent); color: var(--accent); }
 header.site { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 24px 0; flex-wrap: wrap; }
 header.site .brand { font-family: var(--mono); font-weight: 700; letter-spacing: 0.08em; text-decoration: none; }
 header.site .right { display: flex; gap: 14px; align-items: center; }
+header.site .actions { display: flex; gap: 10px; align-items: center; }
+header.site .resume { display: inline-flex; gap: 6px; align-items: center; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.85rem; color: var(--fg); text-decoration: none; transition: border-color 0.15s ease, color 0.15s ease; }
+header.site .resume:hover, header.site .resume:focus-visible { border-color: var(--accent); color: var(--accent); }
 header.site nav { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 0.95rem; }
 header.site nav a { color: var(--muted); text-decoration: none; }
 header.site nav a:hover, header.site nav a[aria-current="page"] { color: var(--fg); }
 .toggle { background: none; border: 1px solid var(--border); color: var(--fg); border-radius: 8px; padding: 4px 8px; cursor: pointer; font: inherit; font-size: 0.9rem; }
 /* phones: the brand and the theme toggle share the first row, and the five links get a row of their own, spread evenly and never wrapping */
 @media (max-width: 600px) {
-  header.site { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "brand toggle" "nav nav"; gap: 6px 12px; padding: 18px 0 14px; }
+  header.site { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "brand actions" "nav nav"; gap: 6px 12px; padding: 18px 0 14px; }
   header.site .right { display: contents; }
   header.site .brand { grid-area: brand; }
-  header.site .toggle { grid-area: toggle; }
+  header.site .actions { grid-area: actions; }
   header.site nav { grid-area: nav; flex-wrap: nowrap; justify-content: space-between; gap: 0; font-size: 0.9rem; }
   header.site nav a { padding: 8px 0; } /* a comfortable tap height for the row */
 }

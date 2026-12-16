@@ -2,7 +2,7 @@
 
 Personal portfolio: a minimalist multi-page site built with [Astro](https://astro.build) and deployed to Cloudflare Pages.
 
-Pages: overview (`/`), `/experience`, `/projects`, `/education`, `/resume`, `/security`.
+Pages: overview (`/`), `/experience`, `/projects`, `/education`, `/security`; the resume is a download button in the header (`/resume` redirects to the PDF).
 
 ## Develop
 
@@ -17,7 +17,7 @@ npm test         # vitest
 
 ## Content
 
-All resume content lives in `src/data/` (profile, experience, projects, education, skills, achievements) and feeds every page, including `/resume`. Edit those files, not the pages.
+All resume content lives in `src/data/` (profile, experience, projects, education, skills, achievements) and feeds every page. Edit those files, not the pages.
 
 The downloadable resume is `public/SujoyDe_Resume.pdf`, built from the LaTeX source with the phone number removed:
 

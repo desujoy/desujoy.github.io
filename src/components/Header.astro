@@ -1,12 +1,12 @@
 ---
 import ThemeToggle from "./ThemeToggle.astro";
+import Icon from "./Icon.astro";
 interface Props { path: string }
 const { path } = Astro.props;
 const links = [
   ["Experience", "/experience"],
   ["Projects", "/projects"],
   ["Education", "/education"],
-  ["Resume", "/resume"],
   ["Security", "/security"],
 ] as const;
 ---
@@ -18,6 +18,9 @@ const links = [
         <a href={href} aria-current={path.replace(/\/$/, "") === href ? "page" : undefined}>{label}</a>
       ))}
     </nav>
-    <ThemeToggle />
+    <div class="actions">
+      <a class="resume" href="/SujoyDe_Resume.pdf" download aria-label="Download resume (PDF)"><Icon name="lucide:download" size={14} /><span>Resume</span></a>
+      <ThemeToggle />
+    </div>
   </div>
 </header>

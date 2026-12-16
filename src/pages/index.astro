@@ -9,9 +9,11 @@ import NowPlaying from "../components/widgets/NowPlaying.astro";
 import GithubStrip from "../components/widgets/GithubStrip.astro";
 import { profile } from "../data/profile";
 import { experience } from "../data/experience";
+import { education } from "../data/education";
 import { projects } from "../data/projects";
 
 const current = experience[0];
+const latest = education[0];
 const featured = projects.find((p) => p.featured)!;
 ---
 <Base title="Sujoy De" path="/">
@@ -41,6 +43,14 @@ const featured = projects.find((p) => p.featured)!;
       <strong>{current.role}</strong> at {current.company}
       <span class="muted"> · {current.period}</span>
       <p class="muted small">{current.bullets[4]}</p>
+    </a>
+  </Section>
+
+  <Section title="Education" icon="lucide:graduation-cap">
+    <a class="card block" href="/education">
+      <strong>{latest.school}</strong>
+      <span class="muted"> · {latest.period}</span>
+      <p class="muted small">{latest.degree} · {latest.score}</p>
     </a>
   </Section>
 
