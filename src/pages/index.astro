@@ -21,7 +21,7 @@ const featured = projects.find((p) => p.featured)!;
   <div class="intro">
     <img src="/dp.jpeg" alt="Portrait of Sujoy De" width="76" height="76" decoding="async" />
     <div>
-      <h1>{highlightHero(profile.hero, ["backends", "cloud infrastructure", "cybersecurity"]).map((p) => (p.hl ? <mark>{p.text}</mark> : p.text))}</h1>
+      <h1>{highlightHero(profile.hero, ["backends", "cloud infrastructure", "cybersecurity"]).map((p) => (p.hl ? <mark><span>{p.text}</span></mark> : p.text))}</h1>
       <a class="status" href={`mailto:${profile.email}`} aria-label={`${profile.availability.label}: email me`}>
         <span class="dot" aria-hidden="true"></span>
         <span class="swap" aria-hidden="true">
@@ -81,26 +81,33 @@ const featured = projects.find((p) => p.featured)!;
   @property --hl { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
   .intro h1 mark { --hl-ink: #000; background: var(--accent); color: var(--hl-ink); }
   :global(:root[data-theme="light"]) .intro h1 mark { --hl-ink: #fff; }
+  /*
+    Two elements, one layer each: the <mark> paints the blue, the inner <span> paints the ink clipped to the letters. (One element
+    with the list "text, border-box" renders as a solid white box in Firefox, so never mix text with other layers.) --hl does not
+    inherit, so both run the same animation.
+  */
   @supports (background-clip: text) or (-webkit-background-clip: text) {
     .intro h1 mark {
-      color: transparent;
+      color: inherit;
       background-color: transparent;
-      background-image:
-        linear-gradient(90deg, var(--hl-ink) var(--hl), var(--fg) var(--hl)),
-        linear-gradient(90deg, var(--accent) var(--hl), transparent var(--hl));
-      -webkit-background-clip: text, border-box;
-      background-clip: text, border-box;
-      animation: hl-sweep var(--hl-dur) cubic-bezier(0.4, 0, 0.2, 1) var(--hl-at) backwards;
+      background-image: linear-gradient(90deg, var(--accent) var(--hl), transparent var(--hl));
     }
+    .intro h1 mark span {
+      color: transparent;
+      background-image: linear-gradient(90deg, var(--hl-ink) var(--hl), var(--fg) var(--hl));
+      -webkit-background-clip: text;
+      background-clip: text;
+    }
+    .intro h1 mark, .intro h1 mark span { animation: hl-sweep var(--hl-dur) cubic-bezier(0.4, 0, 0.2, 1) var(--hl-at) backwards; }
   }
   .intro h1 mark:nth-of-type(1) { --hl-at: 4.2s; --hl-dur: 0.55s; }
   .intro h1 mark:nth-of-type(2) { --hl-at: 4.95s; --hl-dur: 0.8s; }
   .intro h1 mark:nth-of-type(3) { --hl-at: 5.95s; --hl-dur: 0.65s; }
   @keyframes hl-sweep { from { --hl: 0%; } }
   /* until the map has loaded and started zooming, the words wait un-highlighted and the dot stays still */
-  :global(html.map-wait) .intro h1 mark { animation: none; --hl: 0%; }
-  @media (forced-colors: active) { .intro h1 mark { color: MarkText; background: Mark; animation: none; } }
-  @media print { .intro h1 mark { color: inherit; background: none; animation: none; } }
+  :global(html.map-wait) .intro h1 mark, :global(html.map-wait) .intro h1 mark span { animation: none; --hl: 0%; }
+  @media (forced-colors: active) { .intro h1 mark { color: MarkText; background: Mark; animation: none; } .intro h1 mark span { color: inherit; background: none; animation: none; } }
+  @media print { .intro h1 mark { color: inherit; background: none; animation: none; } .intro h1 mark span { color: inherit; background: none; animation: none; } }
   /* "Open to work" is also a way to reach me: on hover (or focus) the label swaps to "Reach out" and an envelope slides out; a click or tap opens an email. Touch has no hover, so the envelope is always shown there. */
   .status { display: inline-flex; gap: 6px; align-items: center; margin: 0; font-size: 0.95rem; color: inherit; text-decoration: none; border-radius: 6px; }
   .status:hover, .status:focus-visible { color: var(--accent); text-decoration: none; }
